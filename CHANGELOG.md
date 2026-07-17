@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to CORDIS are documented here.
+
+## 0.1.0 — 2026-07-18
+
+First public release.
+
+- Added `cordis-core`: evidence-bound prediction, attribution, strategy
+  calibration, repeated-evidence world patterns, and persistent JSON state.
+- Added `cordis-memory`: SQLite cognition store, project/global isolation,
+  provenance, independently activated patterns, and a lightweight graph.
+- Added `cordis-runtime`: structured task control, compact model context,
+  focus state, action-drift metadata, and Memory write-back.
+- Added `cordis-bridge`: JSON CLI and optional stdio MCP transport that keep
+  active focus durable across process boundaries.
+- Added offline Windows development commands and CI release checks.
+
+### Compatibility
+
+- Python 3.10+
+- No model, network, planner, or agent-framework dependency for the Core,
+  Memory, Runtime, or CLI.
+- MCP support requires the optional `mcp` package.

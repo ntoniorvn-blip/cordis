@@ -1,0 +1,74 @@
+"""JSON-only local command line transport for CORDIS."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+from cordis_core import CordisValidationError
+from cordis_memory import MemoryValidationError
+from cordis_runtime import RuntimeValidationError
+
+from .service import BridgeValidationError, CordisService
+
+
+USER_ERRORS = (BridgeValidationError, CordisValidationError, MemoryValidationError, RuntimeValidationError)
+
+
+def _read_json(source: str) -> Mapping[str, Any]:
+    try:
+        raw = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
+        value = json.loads(raw)
+    except (OSError, json.JSONDecodeError) as error:
+        raise BridgeValidationError(f"unable to read JSON input: {error}") from error
+    if not isinstance(value, dict):
+        raise BridgeValidationError("JSON input must be one object")
+    return value
+
+
+def _write_json(value: Mapping[str, Any]) -> None:
+    sys.stdout.write(json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="cordis", description="JSON bridge for the CORDIS cognitive runtime")
+    parser.add_argument("--data-dir", default=".cordis", help="directory containing CORDIS durable state")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("begin", "query", "observe", "check-action", "finish"):
+        command = sub.add_parser(name)
+        command.add_argument("input", nargs="?", default="-", help="JSON file path or - for standard input")
+    sub.add_parser("status")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        with CordisService(args.data_dir) as service:
+            if args.command == "status":
+                result = service.status()
+            else:
+                request = _read_json(args.input)
+                commands: dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]] = {
+                    "begin": service.begin,
+                    "query": service.query,
+                    "observe": service.observe,
+                    "check-action": service.check_action,
+                    "finish": service.finish,
+                }
+                result = commands[args.command](request)
+        _write_json(result)
+        return 0
+    except USER_ERRORS as error:
+        _write_json({"error": {"type": "validation_error", "message": str(error)}})
+        return 2
+    except Exception as error:  # Keep the machine-readable contract even for host failures.
+        _write_json({"error": {"type": "internal_error", "message": str(error)}})
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
