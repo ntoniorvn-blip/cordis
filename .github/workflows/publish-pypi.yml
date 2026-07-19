@@ -16,22 +16,31 @@ jobs:
       - run: python -m pip install --upgrade build
       - name: Build all CORDIS distributions
         run: |
-          python -m build --wheel --outdir dist ./cordis-core
-          python -m build --wheel --outdir dist ./cordis-memory
-          python -m build --wheel --outdir dist ./cordis-runtime
-          python -m build --wheel --outdir dist ./cordis-bridge
-          python -m build --wheel --outdir dist ./cordis
+          python -m build --outdir dist/cordis-core ./cordis-core
+          python -m build --outdir dist/cordis-memory ./cordis-memory
+          python -m build --outdir dist/cordis-runtime ./cordis-runtime
+          python -m build --outdir dist/cordis-bridge ./cordis-bridge
+          python -m build --outdir dist/cordis-ai ./cordis
       - uses: actions/upload-artifact@v4
         with:
           name: pypi-distributions
-          path: dist/*
+          path: dist/
 
   publish:
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - cordis-ai
+          - cordis-core
+          - cordis-memory
+          - cordis-runtime
+          - cordis-bridge
     environment:
-      name: pypi
-      url: https://pypi.org/project/cordis-ai/
+      name: pypi-${{ matrix.project }}
+      url: https://pypi.org/project/${{ matrix.project }}/
     permissions:
       id-token: write
     steps:
@@ -41,4 +50,5 @@ jobs:
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/
+          packages-dir: dist/${{ matrix.project }}/
+          skip-existing: true
