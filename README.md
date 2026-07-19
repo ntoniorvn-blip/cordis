@@ -58,10 +58,28 @@ Install CORDIS and initialize its three local state stores:
 
 ```bash
 python -m pip install "cordis-ai[mcp]"
-cordis init
+cordis setup codex
 ```
 
-Check that it is ready:
+Restart Codex after setup. CORDIS will then be available as a local MCP server,
+with a separate `.cordis` state directory in each project. For CLI-only use,
+run `cordis init` instead.
+
+Other supported hosts use the same setup command:
+
+```bash
+cordis setup claude-code
+cordis setup opencode
+cordis setup hermes
+# Or configure every supported host found on this machine:
+cordis setup all
+```
+
+Setup installs both the MCP connection and a small managed usage protocol. It
+keeps each host in its own writer-safe state directory while project knowledge
+remains separated by `project_id`.
+
+Check the current project's state:
 
 ```bash
 cordis status

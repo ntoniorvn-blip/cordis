@@ -6,6 +6,8 @@ All notable changes to CORDIS are documented here.
 
 - Added the `cordis-ai` one-step installer with optional MCP support.
 - Added `cordis init` to explicitly create the three local state stores.
+- Added `cordis setup codex` to configure the stdio MCP server and per-project state automatically.
+- Added pure-code setup adapters for Claude Code, OpenCode, and Hermes, including a managed usage protocol.
 - Updated the public installation path to two commands.
 
 ## 0.1.0 — 2026-07-18

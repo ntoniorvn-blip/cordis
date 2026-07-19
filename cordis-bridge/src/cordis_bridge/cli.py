@@ -13,9 +13,10 @@ from cordis_memory import MemoryValidationError
 from cordis_runtime import RuntimeValidationError
 
 from .service import BridgeValidationError, CordisService
+from .setup import SetupError, setup_claude_code, setup_codex, setup_hermes, setup_opencode
 
 
-USER_ERRORS = (BridgeValidationError, CordisValidationError, MemoryValidationError, RuntimeValidationError)
+USER_ERRORS = (BridgeValidationError, CordisValidationError, MemoryValidationError, RuntimeValidationError, SetupError)
 
 
 def _read_json(source: str) -> Mapping[str, Any]:
@@ -42,12 +43,33 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("input", nargs="?", default="-", help="JSON file path or - for standard input")
     sub.add_parser("status")
     sub.add_parser("init", help="initialize a local CORDIS state directory")
+    setup = sub.add_parser("setup", help="connect CORDIS to a supported host")
+    setup.add_argument("host", choices=("codex", "claude-code", "opencode", "hermes", "all"))
+    setup.add_argument("--config", help=argparse.SUPPRESS)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "setup":
+            setups = {
+                "codex": lambda: setup_codex(args.config),
+                "claude-code": setup_claude_code,
+                "opencode": lambda: setup_opencode(args.config),
+                "hermes": setup_hermes,
+            }
+            selected = tuple(setups) if args.host == "all" else (args.host,)
+            results = []
+            for host in selected:
+                result = setups[host]()
+                with CordisService(result["state_dir"]) as service:
+                    service.initialize()
+                result["initialized_data_dir"] = result["state_dir"]
+                results.append(result)
+            result = {"schema": "cordis.setup.v1", "hosts": results} if args.host == "all" else results[0]
+            _write_json(result)
+            return 0
         with CordisService(args.data_dir) as service:
             if args.command == "init":
                 service.initialize()
