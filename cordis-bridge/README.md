@@ -1,4 +1,4 @@
-# Cordis Bridge v0.1
+# Cordis Bridge v0.2
 
 `cordis-bridge` exposes the existing CORDIS cognitive loop to a real host.
 It has no model, planner, HTTP server, or execution permission of its own.
@@ -50,12 +50,15 @@ cordis-mcp --data-dir .cordis
 ```
 
 The server exposes `cordis_begin`, `cordis_query`, `cordis_observe`,
-`cordis_check_action`, `cordis_finish`, and `cordis_status`. Each tool takes
-the same JSON contract as the matching CLI command.
+`cordis_check_action`, `cordis_finish`, and `cordis_status`. MCP tools expose
+their task, event, action, and evidence fields directly so hosts do not need
+to construct transport-specific `payload` wrappers. The Bridge service and
+CLI retain their existing nested JSON contracts. For event provenance, the
+service/CLI field `id` is exposed as `event_id` by `cordis_observe`.
 
 ## Concurrency boundary
 
-CORDIS v0.1 assumes one mutating host per state directory. Run one MCP server
+CORDIS v0.2 assumes one mutating host per state directory. Run one MCP server
 per `.cordis` directory and keep CLI mutations for that directory sequential.
 The Core JSON state and Bridge focus snapshot are deliberately small local
 stores; multi-writer coordination is not part of this release.

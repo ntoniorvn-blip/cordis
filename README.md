@@ -1,4 +1,4 @@
-# CORDIS v0.1.2
+# CORDIS v0.2.0
 
 Cordis is an early attempt to give AI agents something they usually lack: a
 memory of what actually happened, a way to learn from evidence, and a chance

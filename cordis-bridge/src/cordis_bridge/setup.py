@@ -20,7 +20,7 @@ PROTOCOL = """<!-- BEGIN CORDIS MANAGED PROTOCOL -->
 
 Use the CORDIS MCP tools for substantive tasks that can produce observable work or reusable learning.
 
-1. Call `cordis_begin` before substantive work and follow the returned cognitive context and control signal.
+1. Before substantive work, extract the task goal and metadata from the user's current request, then call `cordis_begin` once. Pass the exposed fields directly; do not invent `payload` or `task` wrappers.
 2. Call `cordis_observe` only for meaningful plans, tool results, tests, artifacts, or errors; do not log routine chatter.
 3. Call `cordis_check_action` before destructive or potentially drifting actions.
 4. Call `cordis_finish` exactly once with observable evidence and an honest outcome before declaring the task complete.

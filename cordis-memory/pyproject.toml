@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cordis-memory"
-version = "0.1.2"
+version = "0.2.0"
 description = "SQLite cognitive store and relationship graph for Cordis."
 readme = "README.md"
 requires-python = ">=3.10"

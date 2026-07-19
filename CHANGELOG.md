@@ -2,6 +2,21 @@
 
 All notable changes to CORDIS are documented here.
 
+## 0.2.0 - 2026-07-19
+
+- Replaced ambiguous MCP `payload` wrappers with explicit, flat tool fields so
+  agent hosts can construct valid task, event, action, query, and finish calls.
+- Preserved structured acceptance criteria, explicit task IDs, event
+  provenance, and the existing CLI/Python JSON contracts.
+- Expanded the real stdio MCP test to cover the complete
+  begin/observe/check/finish lifecycle and contract parity.
+
+### MCP migration
+
+MCP callers now pass fields such as `goal`, `project_id`, and `task_id`
+directly to each tool. The CLI and Python service continue to accept their
+existing nested JSON payloads.
+
 ## 0.1.2 - 2026-07-19
 
 - Standardized package metadata across all five distributions.
