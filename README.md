@@ -54,10 +54,11 @@ repetitive, and places where the current abstractions simply do not fit.
 
 ## Install
 
-Install CORDIS and initialize its three local state stores:
+Until the `cordis-ai` package is published to PyPI, download all five wheel
+files from the latest GitHub Release into one directory, then install CORDIS:
 
 ```bash
-python -m pip install "cordis-ai[mcp]"
+python -m pip install --no-index --find-links . "cordis-ai[mcp]"
 cordis setup codex
 ```
 
