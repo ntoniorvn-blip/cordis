@@ -1,7 +1,18 @@
 # Cordis v0.1
 
-Cordis v0.1 is a small model-independent cognitive layer composed of four
-Python packages:
+Cordis is an early attempt to give AI agents something they usually lack: a
+memory of what actually happened, a way to learn from evidence, and a chance
+to approach the next task differently. It is small, model-independent, and
+still very much a work in progress.
+
+If the idea interests you, please try it and tell us where it breaks. Bug
+reports, awkward edge cases, counterexamples, corrections, and entirely
+different design ideas are all welcome. You do not need to arrive with a
+finished solution; a clear account of what went wrong or what felt missing is
+already useful. Cordis is being developed in the open, and thoughtful
+disagreement is part of how we hope to make it better.
+
+Cordis v0.1 is composed of four Python packages:
 
 - `cordis-core`: persistent evidence-to-learning loop;
 - `cordis-runtime`: structured host bridge, focus state, control mode, compact
@@ -30,6 +41,14 @@ HTTP transport, and model-specific adapters remain optional future plugins.
 
 See [cordis-core/ROADMAP.md](cordis-core/ROADMAP.md) for the implementation
 roadmap and release boundary.
+
+## Join the conversation
+
+Open an Issue if you find a bug, have a question, or want to challenge a design
+decision. For larger ideas, feel free to describe the problem first before
+writing code. We would especially like to hear about real host integrations,
+learning loops that did not change later behavior, memory that became noisy or
+repetitive, and places where the current abstractions simply do not fit.
 
 ## Install
 
