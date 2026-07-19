@@ -12,7 +12,7 @@ except ModuleNotFoundError:  # Python 3.10 compatibility
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("cordis-core", "cordis-memory", "cordis-runtime", "cordis-bridge")
+PACKAGES = ("cordis-core", "cordis-memory", "cordis-runtime", "cordis-bridge", "cordis")
 
 
 def fail(message: str) -> None:
@@ -54,7 +54,11 @@ def main() -> int:
             fail(f"missing {name}")
 
     wheel_dir = ROOT / "outputs" / "wheels"
-    expected = {f"{package.replace('-', '_')}-{versions[package]}-py3-none-any.whl" for package in PACKAGES}
+    distribution_names = {**{package: package for package in PACKAGES}, "cordis": "cordis-ai"}
+    expected = {
+        f"{distribution_names[package].replace('-', '_')}-{versions[package]}-py3-none-any.whl"
+        for package in PACKAGES
+    }
     actual = {wheel.name for wheel in wheel_dir.glob("*.whl")}
     missing = expected - actual
     if missing:

@@ -104,6 +104,11 @@ class CordisService:
             if os.path.exists(handle.name):
                 os.unlink(handle.name)
 
+    def initialize(self) -> None:
+        """Materialize the three durable stores without inventing experience."""
+        self.core.initialize()
+        self._save_focus()
+
     @staticmethod
     def _result(value: Mapping[str, Any]) -> Dict[str, Any]:
         return {"schema": BRIDGE_SCHEMA, "result": dict(value)}

@@ -76,6 +76,15 @@ class CordisCliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(second["result"]["cognitive_ir"]["strategy"]["status"], "avoid_until_revalidated")
 
+    def test_cli_init_materializes_three_local_state_stores(self) -> None:
+        code, result = self.call("init")
+        self.assertEqual(code, 0)
+        self.assertTrue(result["initialized"])
+        self.assertEqual(result["data_dir"], str(self.data_dir.resolve()))
+        self.assertTrue((self.data_dir / "state.json").is_file())
+        self.assertTrue((self.data_dir / "cognition.db").is_file())
+        self.assertTrue((self.data_dir / "focus.json").is_file())
+
     def test_cli_uses_json_error_contract(self) -> None:
         code, result = self.call("finish", {"task_id": "missing", "outcome": "failure", "evidence": []})
         self.assertEqual(code, 2)

@@ -198,6 +198,11 @@ class CordisRuntime:
         self._state["updated_at"] = _now()
         self.store.save(self._state)
 
+    def initialize(self) -> None:
+        """Explicitly materialize an empty durable state store."""
+        with self._lock:
+            self._save()
+
     @staticmethod
     def _task(payload: Mapping[str, Any]) -> Dict[str, Any]:
         value = payload.get("task", payload)

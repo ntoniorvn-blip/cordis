@@ -41,6 +41,7 @@ def _parser() -> argparse.ArgumentParser:
         command = sub.add_parser(name)
         command.add_argument("input", nargs="?", default="-", help="JSON file path or - for standard input")
     sub.add_parser("status")
+    sub.add_parser("init", help="initialize a local CORDIS state directory")
     return parser
 
 
@@ -48,7 +49,15 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         with CordisService(args.data_dir) as service:
-            if args.command == "status":
+            if args.command == "init":
+                service.initialize()
+                result = {
+                    "schema": "cordis.bridge.v1",
+                    "initialized": True,
+                    "data_dir": str(service.data_dir),
+                    "next": ["cordis status", "cordis-mcp --data-dir .cordis"],
+                }
+            elif args.command == "status":
                 result = service.status()
             else:
                 request = _read_json(args.input)

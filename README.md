@@ -1,4 +1,4 @@
-# Cordis v0.1
+# Cordis v0.1.1
 
 Cordis is an early attempt to give AI agents something they usually lack: a
 memory of what actually happened, a way to learn from evidence, and a chance
@@ -12,7 +12,8 @@ finished solution; a clear account of what went wrong or what felt missing is
 already useful. Cordis is being developed in the open, and thoughtful
 disagreement is part of how we hope to make it better.
 
-Cordis v0.1 is composed of four Python packages:
+Under the hood, Cordis is composed of four runtime packages and one lightweight
+installer:
 
 - `cordis-core`: persistent evidence-to-learning loop;
 - `cordis-runtime`: structured host bridge, focus state, control mode, compact
@@ -20,6 +21,7 @@ Cordis v0.1 is composed of four Python packages:
 - `cordis-bridge`: JSON CLI and optional MCP transport for real hosts.
 - `cordis-memory`: SQLite cognitive store for events, project/global knowledge,
   independently verified patterns, and relationship graph edges.
+- `cordis-ai`: installs the complete runtime through one PyPI package.
 
 ```text
 host or main model
@@ -52,21 +54,17 @@ repetitive, and places where the current abstractions simply do not fit.
 
 ## Install
 
-CORDIS v0.1 is a multi-package release. From a source checkout, install all
-four packages together:
+Install CORDIS and initialize its three local state stores:
 
-```bat
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install --no-cache-dir --no-index --no-deps --no-build-isolation ^
-  cordis-core cordis-memory cordis-runtime cordis-bridge
+```bash
+python -m pip install "cordis-ai[mcp]"
+cordis init
 ```
 
-For a wheel release, install the four artifacts together from the release
-directory:
+Check that it is ready:
 
-```bat
-python -m pip install --no-index --find-links outputs\wheels ^
-  cordis-core cordis-memory cordis-runtime cordis-bridge
+```bash
+cordis status
 ```
 
 The JSON CLI is available after installation:
@@ -90,7 +88,7 @@ dev.cmd bootstrap
 dev.cmd check
 ```
 
-`bootstrap` creates `.venv` and installs the four local packages without using
+`bootstrap` creates `.venv` and installs the local packages without using
 the network. `check` runs all standard-library unit tests and rebuilds the
 wheels into `outputs\wheels` with the pip cache disabled. It now includes
 `cordis-bridge`; its MCP transport remains optional because the base runtime

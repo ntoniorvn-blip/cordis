@@ -1,6 +1,6 @@
 """Cordis Core: a persistent, model-agnostic cognitive runtime."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .runtime import (
     COGNITIVE_IR_SCHEMA,

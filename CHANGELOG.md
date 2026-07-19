@@ -2,6 +2,12 @@
 
 All notable changes to CORDIS are documented here.
 
+## 0.1.1 — 2026-07-19
+
+- Added the `cordis-ai` one-step installer with optional MCP support.
+- Added `cordis init` to explicitly create the three local state stores.
+- Updated the public installation path to two commands.
+
 ## 0.1.0 — 2026-07-18
 
 First public release.

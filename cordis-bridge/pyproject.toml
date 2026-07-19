@@ -4,16 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cordis-bridge"
-version = "0.1.0"
+version = "0.1.1"
 description = "CLI and optional MCP bridge for the Cordis cognitive runtime."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [{name = "Cordis Contributors"}]
 dependencies = [
-  "cordis-core>=0.1.0,<0.2",
-  "cordis-memory>=0.1.0,<0.2",
-  "cordis-runtime>=0.1.0,<0.2",
+  "cordis-core>=0.1.1,<0.2",
+  "cordis-memory>=0.1.1,<0.2",
+  "cordis-runtime>=0.1.1,<0.2",
 ]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",

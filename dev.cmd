@@ -17,7 +17,7 @@ exit /b 2
 :bootstrap
 if not exist "%VENV_PY%" python -m venv "%ROOT%.venv" || exit /b 1
 "%VENV_PY%" -m pip install --force-reinstall --no-cache-dir --no-index --no-deps --no-build-isolation ^
-  "%ROOT%cordis-core" "%ROOT%cordis-memory" "%ROOT%cordis-runtime" "%ROOT%cordis-bridge" || exit /b 1
+  "%ROOT%cordis-core" "%ROOT%cordis-memory" "%ROOT%cordis-runtime" "%ROOT%cordis-bridge" "%ROOT%cordis" || exit /b 1
 echo CORDIS development environment is ready.
 exit /b 0
 
@@ -32,7 +32,7 @@ if not exist "%WHEEL_OUT%" mkdir "%WHEEL_OUT%" || exit /b 1
 del /q "%WHEEL_OUT%\cordis_*.whl" 2>nul
 "%VENV_PY%" -m pip wheel --no-cache-dir --no-deps --no-build-isolation ^
   -w "%WHEEL_OUT%" ^
-  "%ROOT%cordis-core" "%ROOT%cordis-memory" "%ROOT%cordis-runtime" "%ROOT%cordis-bridge" || exit /b 1
+  "%ROOT%cordis-core" "%ROOT%cordis-memory" "%ROOT%cordis-runtime" "%ROOT%cordis-bridge" "%ROOT%cordis" || exit /b 1
 exit /b 0
 
 :check
