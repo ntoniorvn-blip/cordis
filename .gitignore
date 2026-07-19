@@ -5,7 +5,8 @@
 .agents/
 .codex/
 work/
-outputs/wheels/
+# Build and validation artifacts are reproducible and must not enter releases.
+outputs/
 __pycache__/
 *.py[cod]
 *.egg-info/

@@ -1,7 +1,6 @@
 name: Publish to PyPI
 
 on:
-  workflow_dispatch:
   release:
     types: [published]
 
@@ -10,10 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install --upgrade build
+      - run: python -m pip install --upgrade build twine
       - name: Build all CORDIS distributions
         run: |
           python -m build --outdir dist/cordis-core ./cordis-core
@@ -21,26 +23,22 @@ jobs:
           python -m build --outdir dist/cordis-runtime ./cordis-runtime
           python -m build --outdir dist/cordis-bridge ./cordis-bridge
           python -m build --outdir dist/cordis-ai ./cordis
+      - run: python -m twine check dist/*/*
+      - run: python scripts/release_check.py --version "${{ github.event.release.tag_name }}" --dist-dir dist --require-sdist
+      - run: python scripts/smoke_install.py --dist-dir dist --version "${{ github.event.release.tag_name }}"
       - uses: actions/upload-artifact@v4
         with:
           name: pypi-distributions
           path: dist/
 
-  publish:
+  # Publish dependencies before the metapackage. `skip-existing` makes a
+  # release retry recover safely if a transient PyPI upload fails mid-chain.
+  publish-core:
     needs: build
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        project:
-          - cordis-ai
-          - cordis-core
-          - cordis-memory
-          - cordis-runtime
-          - cordis-bridge
     environment:
-      name: pypi-${{ matrix.project }}
-      url: https://pypi.org/project/${{ matrix.project }}/
+      name: pypi-cordis-core
+      url: https://pypi.org/project/cordis-core/
     permissions:
       id-token: write
     steps:
@@ -50,5 +48,77 @@ jobs:
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/${{ matrix.project }}/
+          packages-dir: dist/cordis-core/
+          skip-existing: true
+
+  publish-memory:
+    needs: publish-core
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-cordis-memory
+      url: https://pypi.org/project/cordis-memory/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/cordis-memory/
+          skip-existing: true
+
+  publish-runtime:
+    needs: publish-memory
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-cordis-runtime
+      url: https://pypi.org/project/cordis-runtime/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/cordis-runtime/
+          skip-existing: true
+
+  publish-bridge:
+    needs: publish-runtime
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-cordis-bridge
+      url: https://pypi.org/project/cordis-bridge/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/cordis-bridge/
+          skip-existing: true
+
+  publish-installer:
+    needs: publish-bridge
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-cordis-ai
+      url: https://pypi.org/project/cordis-ai/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/cordis-ai/
           skip-existing: true

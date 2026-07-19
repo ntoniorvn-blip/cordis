@@ -1,4 +1,4 @@
-# Cordis v0.1.1
+# CORDIS v0.1.2
 
 Cordis is an early attempt to give AI agents something they usually lack: a
 memory of what actually happened, a way to learn from evidence, and a chance
@@ -54,17 +54,18 @@ repetitive, and places where the current abstractions simply do not fit.
 
 ## Install
 
-Until the `cordis-ai` package is published to PyPI, download all five wheel
-files from the latest GitHub Release into one directory, then install CORDIS:
+Install the complete runtime from PyPI. The `mcp` extra enables the stdio MCP
+server used by Codex, Claude Code, OpenCode, and Hermes:
 
 ```bash
-python -m pip install --no-index --find-links . "cordis-ai[mcp]"
+python -m pip install "cordis-ai[mcp]"
 cordis setup codex
 ```
 
 Restart Codex after setup. CORDIS will then be available as a local MCP server,
 with a separate `.cordis` state directory in each project. For CLI-only use,
-run `cordis init` instead.
+install the base package with `python -m pip install cordis-ai`, then run
+`cordis init`.
 
 Other supported hosts use the same setup command:
 
@@ -112,3 +113,10 @@ the network. `check` runs all standard-library unit tests and rebuilds the
 wheels into `outputs\wheels` with the pip cache disabled. It now includes
 `cordis-bridge`; its MCP transport remains optional because the base runtime
 does not need a model, network, or MCP dependency.
+
+## Releases
+
+Each public release is built from its matching `vX.Y.Z` Git tag and published
+through GitHub Actions using PyPI Trusted Publishing. A release is accepted
+only after package metadata validation, source and wheel checks, and a clean
+installation smoke test.
