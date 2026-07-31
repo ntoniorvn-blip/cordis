@@ -21,6 +21,8 @@ jobs:
           python -m build --outdir dist/cordis-core ./cordis-core
           python -m build --outdir dist/cordis-memory ./cordis-memory
           python -m build --outdir dist/cordis-runtime ./cordis-runtime
+          python -m build --outdir dist/cordis-planner ./cordis-planner
+          python -m build --outdir dist/cordis-socrates ./cordis-socrates
           python -m build --outdir dist/cordis-bridge ./cordis-bridge
           python -m build --outdir dist/cordis-ai ./cordis
       - run: python -m twine check dist/*/*
@@ -88,7 +90,7 @@ jobs:
           skip-existing: true
 
   publish-bridge:
-    needs: publish-runtime
+    needs: [publish-planner, publish-socrates]
     runs-on: ubuntu-latest
     environment:
       name: pypi-cordis-bridge
@@ -103,6 +105,42 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/cordis-bridge/
+          skip-existing: true
+
+  publish-planner:
+    needs: publish-runtime
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-cordis-planner
+      url: https://pypi.org/project/cordis-planner/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/cordis-planner/
+          skip-existing: true
+
+  publish-socrates:
+    needs: publish-core
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-cordis-socrates
+      url: https://pypi.org/project/cordis-socrates/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/cordis-socrates/
           skip-existing: true
 
   publish-installer:

@@ -16,13 +16,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip build twine
-      - run: python -m pip install ./cordis-core ./cordis-memory ./cordis-runtime "./cordis-bridge[mcp]" "./cordis[mcp]"
+      - run: python -m pip install ./cordis-core ./cordis-memory ./cordis-runtime ./cordis-planner ./cordis-socrates "./cordis-bridge[mcp]" "./cordis[mcp]"
       - run: python scripts/check.py
       - name: Build source and wheel distributions
         run: |
           python -m build --outdir outputs/distributions/cordis-core ./cordis-core
           python -m build --outdir outputs/distributions/cordis-memory ./cordis-memory
           python -m build --outdir outputs/distributions/cordis-runtime ./cordis-runtime
+          python -m build --outdir outputs/distributions/cordis-planner ./cordis-planner
+          python -m build --outdir outputs/distributions/cordis-socrates ./cordis-socrates
           python -m build --outdir outputs/distributions/cordis-bridge ./cordis-bridge
           python -m build --outdir outputs/distributions/cordis-ai ./cordis
       - run: python -m twine check outputs/distributions/*/*

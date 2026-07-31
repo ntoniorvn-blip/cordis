@@ -7,3 +7,6 @@ dist/
 build/
 *.json
 !examples/*.json
+!tests/
+!tests/fixtures/
+!tests/fixtures/*.json

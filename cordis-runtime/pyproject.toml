@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cordis-runtime"
-version = "0.2.0"
+version = "0.4.0"
 description = "Minimal host runtime for Cordis Core."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Cordis Contributors"}]
-dependencies = ["cordis-core>=0.2.0,<0.3", "cordis-memory>=0.2.0,<0.3"]
+dependencies = ["cordis-core>=0.4.0,<0.5", "cordis-memory>=0.4.0,<0.5"]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Intended Audience :: Developers",

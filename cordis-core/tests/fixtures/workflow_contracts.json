@@ -1,0 +1,86 @@
+{
+  "task": {
+    "schema": "cordis.task.v1",
+    "task_id": "task-fixture",
+    "goal": "Validate a workflow fixture",
+    "project_id": "cordis",
+    "domain": "software",
+    "stakes": "medium",
+    "stakeholders": [],
+    "motivation": "Keep workflow boundaries machine-checkable.",
+    "scope": {"in": ["cordis-core"], "out": ["provider integrations"]},
+    "constraints": ["Do not call a model."],
+    "acceptance_evidence": [
+      {"id": "fixture", "description": "Fixture validates", "required": true}
+    ],
+    "known_facts": [],
+    "unknowns": [],
+    "completeness": {"score": 1.0, "blocking_gaps": []}
+  },
+  "difficulty": {
+    "schema": "cordis.difficulty.v1",
+    "components": {
+      "complexity": {"score": 0.3, "reasons": ["small contract surface"]},
+      "uncertainty": {"score": 0.2, "reasons": ["documented schema"]},
+      "impact": {"score": 0.2, "reasons": ["additive feature"]},
+      "irreversibility": {"score": 0.1, "reasons": ["reversible edit"]},
+      "novelty": {"score": 0.4, "reasons": ["new workflow type"]},
+      "evidence_deficit": {"score": 0.2, "reasons": ["unit fixture exists"]}
+    },
+    "control_mode": "advisory",
+    "override_reason": null
+  },
+  "plan": {
+    "schema": "cordis.plan.v1",
+    "plan_id": "plan-fixture",
+    "version": 1,
+    "task_id": "task-fixture",
+    "workflow_id": "feature.v1",
+    "goal": "Validate a workflow fixture",
+    "assumptions": [],
+    "alternatives_considered": [],
+    "steps": [
+      {
+        "id": "S1",
+        "objective": "Validate the fixture",
+        "depends_on": [],
+        "allowed_scope": ["cordis-core"],
+        "action_class": "verify",
+        "method": {"recommended": "deterministic_validation", "alternatives": []},
+        "tool_policy": {
+          "recommended": ["local_validation"],
+          "allowed": ["local_validation"],
+          "forbidden": []
+        },
+        "model_requirements": {
+          "reasoning": 0.0,
+          "coding": 0.0,
+          "tool_use": 0.0,
+          "context_capacity": 0.0,
+          "review": 0.0
+        },
+        "required_evidence": ["fixture validates"],
+        "approval_required": false,
+        "retry_limit": 0,
+        "stop_when": ["validation fails"],
+        "on_success": "finish",
+        "on_failure": "block"
+      }
+    ],
+    "completion_gate": ["fixture validates"]
+  },
+  "step_result": {
+    "schema": "cordis.step-result.v1",
+    "task_id": "task-fixture",
+    "plan_id": "plan-fixture",
+    "plan_version": 1,
+    "step_id": "S1",
+    "status": "success",
+    "actions": ["Ran fixture validator"],
+    "observations": [],
+    "artifacts": ["workflow_contracts.json"],
+    "evidence": [{"kind": "test", "summary": "fixture passed", "passed": true}],
+    "errors": [],
+    "proposed_next": null
+  }
+}

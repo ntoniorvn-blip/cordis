@@ -38,7 +38,20 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cordis", description="JSON bridge for the CORDIS cognitive runtime")
     parser.add_argument("--data-dir", default=".cordis", help="directory containing CORDIS durable state")
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("begin", "query", "observe", "check-action", "finish"):
+    for name in (
+        "begin",
+        "query",
+        "observe",
+        "check-action",
+        "finish",
+        "workflow-begin",
+        "workflow-submit-plan",
+        "workflow-submit-step-result",
+        "workflow-approve-step",
+        "workflow-replan",
+        "workflow-finish",
+        "workflow-get",
+    ):
         command = sub.add_parser(name)
         command.add_argument("input", nargs="?", default="-", help="JSON file path or - for standard input")
     sub.add_parser("status")
@@ -89,6 +102,13 @@ def main(argv: list[str] | None = None) -> int:
                     "observe": service.observe,
                     "check-action": service.check_action,
                     "finish": service.finish,
+                    "workflow-begin": service.workflow_begin,
+                    "workflow-submit-plan": service.workflow_submit_plan,
+                    "workflow-submit-step-result": service.workflow_submit_step_result,
+                    "workflow-approve-step": service.workflow_approve_step,
+                    "workflow-replan": service.workflow_replan,
+                    "workflow-finish": service.workflow_finish,
+                    "workflow-get": service.workflow_get,
                 }
                 result = commands[args.command](request)
         _write_json(result)

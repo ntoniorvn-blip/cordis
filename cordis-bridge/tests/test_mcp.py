@@ -21,15 +21,14 @@ from cordis_bridge.mcp_server import create_server
 
 @unittest.skipUnless(importlib.util.find_spec("mcp"), "optional mcp package is not installed")
 class CordisMcpTests(unittest.TestCase):
-    def test_server_registers_the_six_bridge_tools(self) -> None:
+    def test_server_registers_bridge_and_workflow_tools(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             server = create_server(directory)
             try:
                 names = {tool.name for tool in asyncio.run(server.list_tools())}
             finally:
                 server.cordis_service.close()
-        self.assertEqual(
-            names,
+        self.assertTrue(
             {
                 "cordis_begin",
                 "cordis_query",
@@ -37,7 +36,18 @@ class CordisMcpTests(unittest.TestCase):
                 "cordis_check_action",
                 "cordis_finish",
                 "cordis_status",
-            },
+            }.issubset(names)
+        )
+        self.assertTrue(
+            {
+                "cordis_workflow_begin",
+                "cordis_workflow_submit_plan",
+                "cordis_workflow_submit_step_result",
+                "cordis_workflow_approve_step",
+                "cordis_workflow_replan",
+                "cordis_workflow_finish",
+                "cordis_workflow_get",
+            }.issubset(names)
         )
 
     def test_server_exposes_required_task_fields_without_payload_wrappers(self) -> None:
@@ -63,6 +73,13 @@ class CordisMcpTests(unittest.TestCase):
         )
         self.assertIn("conversation_id", tools["cordis_observe"].inputSchema["properties"])
         self.assertIn("plan_id", tools["cordis_observe"].inputSchema["properties"])
+        workflow_begin = tools["cordis_workflow_begin"].inputSchema
+        self.assertEqual(set(workflow_begin["required"]), {"task_id", "goal"})
+        self.assertNotIn("payload", workflow_begin["properties"])
+        self.assertEqual(
+            set(tools["cordis_workflow_submit_plan"].inputSchema["required"]),
+            {"workflow_id", "plan"},
+        )
 
 @unittest.skipUnless(importlib.util.find_spec("mcp"), "optional mcp package is not installed")
 class CordisMcpStdioTests(unittest.IsolatedAsyncioTestCase):

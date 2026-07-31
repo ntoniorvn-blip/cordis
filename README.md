@@ -1,4 +1,4 @@
-# CORDIS v0.2.0
+# CORDIS v0.4.0
 
 Cordis is an early attempt to give AI agents something they usually lack: a
 memory of what actually happened, a way to learn from evidence, and a chance
@@ -12,12 +12,17 @@ finished solution; a clear account of what went wrong or what felt missing is
 already useful. Cordis is being developed in the open, and thoughtful
 disagreement is part of how we hope to make it better.
 
-Under the hood, Cordis is composed of four runtime packages and one lightweight
+Under the hood, Cordis is composed of six runtime packages and one lightweight
 installer:
 
 - `cordis-core`: persistent evidence-to-learning loop;
 - `cordis-runtime`: structured host bridge, focus state, control mode, compact
-  model context, and lightweight drift signal.
+  model context, lightweight drift signal, and durable workflow control.
+- `cordis-planner`: optional provider-neutral proposal adapter that turns a
+  host-supplied model response into validated PlanIR; it never executes work.
+- `cordis-socrates`: optional Goal Mode boundary reviewer. It can route a goal
+  directly to the host model, require clarification/approval, or require the
+  separate planner without executing tools or granting permissions.
 - `cordis-bridge`: JSON CLI and optional MCP transport for real hosts.
 - `cordis-memory`: SQLite cognitive store for events, project/global knowledge,
   independently verified patterns, and relationship graph edges.
@@ -34,15 +39,27 @@ host or main model
     -> cordis-runtime.finish
     -> cordis-core.feedback
     -> later task receives changed cognition
+
+optional planning path
+    -> cordis_workflow_begin (task contract + difficulty policy)
+    -> optional planner proposes cordis.plan.v1
+    -> cordis_workflow_submit_plan (Runtime validates and activates one step)
+    -> host executes externally and submits cordis.step-result.v1
+    -> Runtime advances / replans / blocks, then cordis_workflow_finish
+    -> cordis-core.feedback changes later cognition
 ```
 
-Cordis does not interpret arbitrary natural language in v0.1. In a tool-using
+Cordis does not interpret arbitrary natural language by itself. In a tool-using
 agent, the existing main model fills the Task Contract during its normal turn;
-no extra model call is required. Planning, Socrates review, tool execution,
-HTTP transport, and model-specific adapters remain optional future plugins.
+no extra model call is required. Goal Mode can optionally invoke
+`cordis-socrates` through a host-supplied model callable. Its boundary review
+either routes directly to the main model, asks for clarification/approval, or
+requires the separate Planner. Tool execution, HTTP transport, parallel
+scheduling, model routing, and model-specific adapters remain external.
 
 See [cordis-core/ROADMAP.md](cordis-core/ROADMAP.md) for the implementation
-roadmap and release boundary.
+roadmap and release boundary. See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md)
+for the v0.4 -> v1.0 -> v2.0 product path and the Goal Mode/Plan Mode handoff.
 
 ## Join the conversation
 
@@ -54,8 +71,9 @@ repetitive, and places where the current abstractions simply do not fit.
 
 ## Install
 
-Install the complete runtime from PyPI. The `mcp` extra enables the stdio MCP
-server used by Codex, Claude Code, OpenCode, and Hermes:
+Install the complete runtime from PyPI. It includes the optional Planner and
+Socrates packages; the `mcp` extra enables the stdio MCP server used by Codex,
+Claude Code, OpenCode, and Hermes:
 
 ```bash
 python -m pip install "cordis-ai[mcp]"

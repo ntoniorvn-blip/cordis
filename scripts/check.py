@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("cordis-core", "cordis-memory", "cordis-runtime", "cordis-bridge")
+PACKAGES = ("cordis-core", "cordis-memory", "cordis-runtime", "cordis-planner", "cordis-socrates", "cordis-bridge")
 
 
 def main() -> int:

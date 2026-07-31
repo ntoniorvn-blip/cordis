@@ -17,6 +17,8 @@ PACKAGES = {
     "cordis-core": "cordis-core",
     "cordis-memory": "cordis-memory",
     "cordis-runtime": "cordis-runtime",
+    "cordis-planner": "cordis-planner",
+    "cordis-socrates": "cordis-socrates",
     "cordis-bridge": "cordis-bridge",
     "cordis": "cordis-ai",
 }

@@ -10,7 +10,7 @@ from typing import Any, Dict, Iterable, Mapping
 
 from cordis_core import CordisRuntime
 from cordis_memory import CognitiveStore
-from cordis_runtime import CordisHostRuntime
+from cordis_runtime import CordisHostRuntime, CordisWorkflowRuntime
 
 
 BRIDGE_SCHEMA = "cordis.bridge.v1"
@@ -56,6 +56,7 @@ class CordisService:
         self.core = CordisRuntime(self.data_dir / "state.json")
         self.memory = CognitiveStore(self.data_dir / "cognition.db")
         self.runtime = CordisHostRuntime(self.core, self.memory)
+        self.workflow = CordisWorkflowRuntime(self.runtime, self.data_dir / "workflow.json")
         self._closed = False
         self._restore_focus()
 
@@ -108,6 +109,7 @@ class CordisService:
         """Materialize the three durable stores without inventing experience."""
         self.core.initialize()
         self._save_focus()
+        self.workflow.initialize()
 
     @staticmethod
     def _result(value: Mapping[str, Any]) -> Dict[str, Any]:
@@ -155,6 +157,61 @@ class CordisService:
         self._save_focus()
         return self._result(result)
 
+    def workflow_begin(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
+        result = self.workflow.begin(_object(payload))
+        # Workflow begin also opens the underlying Runtime task.  Persist its
+        # Focus immediately so a later CLI/MCP process can record the plan and
+        # step evidence against that same Core task.
+        self._save_focus()
+        return self._result(result)
+
+    def workflow_submit_plan(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
+        request = _object(payload)
+        result = self.workflow.submit_plan(
+            _text(request.get("workflow_id"), "workflow_id"),
+            _object(request.get("plan"), "plan"),
+        )
+        return self._result(result)
+
+    def workflow_submit_step_result(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
+        request = _object(payload)
+        result = self.workflow.submit_step_result(
+            _text(request.get("workflow_id"), "workflow_id"),
+            _object(request.get("step_result"), "step_result"),
+        )
+        return self._result(result)
+
+    def workflow_approve_step(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
+        request = _object(payload)
+        result = self.workflow.approve_step(
+            _text(request.get("workflow_id"), "workflow_id"),
+            _text(request.get("step_id"), "step_id"),
+            approved_by=_text(request.get("approved_by"), "approved_by"),
+            reason=request.get("reason"),
+        )
+        return self._result(result)
+
+    def workflow_replan(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
+        request = _object(payload)
+        result = self.workflow.replan(
+            _text(request.get("workflow_id"), "workflow_id"),
+            _object(request.get("plan"), "plan"),
+        )
+        return self._result(result)
+
+    def workflow_finish(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
+        request = _object(payload)
+        feedback = request.get("feedback")
+        if feedback is not None:
+            feedback = _object(feedback, "feedback")
+        result = self.workflow.finish(_text(request.get("workflow_id"), "workflow_id"), feedback)
+        self._save_focus()
+        return self._result(result)
+
+    def workflow_get(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
+        request = _object(payload)
+        return self._result(self.workflow.get(_text(request.get("workflow_id"), "workflow_id")))
+
     def status(self) -> Dict[str, Any]:
         return {
             "schema": BRIDGE_SCHEMA,
@@ -162,4 +219,5 @@ class CordisService:
             "active_task_count": len(self.runtime.export_focus()),
             "core": self.core.status(),
             "memory": self.memory.status(),
+            "workflow": self.workflow.status(),
         }

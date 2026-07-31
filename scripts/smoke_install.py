@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
 
     version = distribution_version(args.dist_dir, args.version)
     wheel_dirs = sorted({wheel.parent.resolve() for wheel in args.dist_dir.rglob("*.whl")})
-    if len(wheel_dirs) < 5:
+    if len(wheel_dirs) < 7:
         raise SystemExit("smoke install failed: expected wheels for all CORDIS distributions")
 
     with tempfile.TemporaryDirectory(prefix="cordis-smoke-") as temporary:
@@ -70,11 +70,11 @@ def main(argv: list[str] | None = None) -> int:
             str(python),
             "-c",
             (
-                "import cordis_bridge, cordis_core, cordis_memory, cordis_runtime; "
+                "import cordis_bridge, cordis_core, cordis_memory, cordis_runtime, cordis_planner, cordis_socrates; "
                 f"expected = {version!r}; "
                 "actual = [cordis_core.__version__, cordis_memory.__version__, "
-                "cordis_runtime.__version__, cordis_bridge.__version__]; "
-                "assert actual == [expected] * 4, actual"
+                "cordis_runtime.__version__, cordis_planner.__version__, cordis_socrates.__version__, cordis_bridge.__version__]; "
+                "assert actual == [expected] * 6, actual"
             ),
         ])
         cordis = executable(environment, "cordis")
