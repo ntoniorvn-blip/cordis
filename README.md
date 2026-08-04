@@ -1,9 +1,26 @@
-# CORDIS v0.4.0
+# CORDIS v0.5.0
 
 Cordis is an early attempt to give AI agents something they usually lack: a
 memory of what actually happened, a way to learn from evidence, and a chance
 to approach the next task differently. It is small, model-independent, and
 still very much a work in progress.
+
+## What's new in v0.5
+
+- **Pre-declared authorization**: every TaskContract can carry an
+  authorization envelope (status, basis, network profile, allowed/denied
+  actions). Core hard-gates high-impact or high-risk work until authorization
+  is granted; it never infers authority from evidence.
+- **Fast-path routing**: `cordis-planner` can resolve a turn without any model
+  call (`direct` / `plan` / `approval` / `authorization_required`), so simple
+  authorized work stays direct and complex work is forced into a plan.
+- **Evidence-bound strategy library**: reference strategies can be registered
+  as seeds with provenance; a deterministic promotion gate moves a seed to
+  active only after repeated uncontradicted success and quarantines any
+  strategy after repeated failure.
+- **Local capability registry**: `cordis-capability` detects, registers, and
+  requires local tools (path, version, verification) without installing
+  anything or touching global configuration.
 
 If the idea interests you, please try it and tell us where it breaks. Bug
 reports, awkward edge cases, counterexamples, corrections, and entirely
@@ -15,11 +32,13 @@ disagreement is part of how we hope to make it better.
 Under the hood, Cordis is composed of seven runtime packages and one lightweight
 installer:
 
-- `cordis-core`: persistent evidence-to-learning loop;
+- `cordis-core`: persistent evidence-to-learning loop, pre-declared
+  authorization gates, and the strategy seed/promotion library;
 - `cordis-runtime`: structured host bridge, focus state, control mode, compact
   model context, lightweight drift signal, and durable workflow control.
 - `cordis-planner`: optional provider-neutral proposal adapter that turns a
-  host-supplied model response into validated PlanIR; it never executes work.
+  host-supplied model response into validated PlanIR, plus a deterministic
+  fast-path router; it never executes work.
 - `cordis-socrates`: optional Goal Mode boundary reviewer. It can route a goal
   directly to the host model, require clarification/approval, or require the
   separate planner without executing tools or granting permissions.
@@ -60,7 +79,7 @@ scheduling, model routing, and model-specific adapters remain external.
 
 See [cordis-core/ROADMAP.md](cordis-core/ROADMAP.md) for the implementation
 roadmap and release boundary. See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md)
-for the v0.4 -> v1.0 -> v2.0 product path and the Goal Mode/Plan Mode handoff.
+for the v0.5 -> v1.0 -> v2.0 product path and the Goal Mode/Plan Mode handoff.
 
 ## Join the conversation
 
@@ -136,6 +155,7 @@ does not need a model, network, or MCP dependency.
 ## Releases
 
 Each public release is built from its matching `vX.Y.Z` Git tag and published
-through GitHub Actions using PyPI Trusted Publishing. A release is accepted
-only after package metadata validation, source and wheel checks, and a clean
-installation smoke test.
+through GitHub Actions using the `PYPI_API_TOKEN` repository secret, so every
+package, including newly created projects, publishes automatically. A release
+is accepted only after package metadata validation, source and wheel checks,
+and a clean installation smoke test.
