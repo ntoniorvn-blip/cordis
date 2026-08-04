@@ -2,6 +2,13 @@
 
 All notable changes to CORDIS are documented here.
 
+## 0.5.1 - 2026-08-04
+
+- Refreshed the root README for the v0.5 release: pre-declared authorization,
+  fast-path routing, strategy seeds/promotion, and the capability registry are
+  now documented, and the release section reflects token-based publishing.
+  No runtime behavior changed.
+
 ## 0.5.0 - 2026-08-04
 
 - Added pre-declared authorization to the TaskContract: status
