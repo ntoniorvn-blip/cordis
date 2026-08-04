@@ -35,6 +35,9 @@ jobs:
 
   # Publish dependencies before the metapackage. `skip-existing` makes a
   # release retry recover safely if a transient PyPI upload fails mid-chain.
+  # Publishing uses the PYPI_API_TOKEN repository secret (account-scope PyPI
+  # token) so every package, including newly created projects, publishes
+  # automatically without per-project trusted-publisher setup.
   publish-core:
     needs: build
     runs-on: ubuntu-latest
@@ -52,6 +55,8 @@ jobs:
         with:
           packages-dir: dist/cordis-core/
           skip-existing: true
+          username: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-memory:
     needs: publish-core
@@ -70,6 +75,8 @@ jobs:
         with:
           packages-dir: dist/cordis-memory/
           skip-existing: true
+          username: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-runtime:
     needs: publish-memory
@@ -88,6 +95,8 @@ jobs:
         with:
           packages-dir: dist/cordis-runtime/
           skip-existing: true
+          username: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-bridge:
     needs: [publish-planner, publish-socrates]
@@ -106,6 +115,8 @@ jobs:
         with:
           packages-dir: dist/cordis-bridge/
           skip-existing: true
+          username: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-planner:
     needs: publish-runtime
@@ -124,6 +135,8 @@ jobs:
         with:
           packages-dir: dist/cordis-planner/
           skip-existing: true
+          username: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-socrates:
     needs: publish-core
@@ -142,6 +155,8 @@ jobs:
         with:
           packages-dir: dist/cordis-socrates/
           skip-existing: true
+          username: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-installer:
     needs: publish-bridge
@@ -160,3 +175,5 @@ jobs:
         with:
           packages-dir: dist/cordis-ai/
           skip-existing: true
+          username: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
