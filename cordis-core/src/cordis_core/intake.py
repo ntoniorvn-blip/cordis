@@ -16,6 +16,7 @@ def build_task_contract(
     motivation: str | None = None,
     known_facts: list[Mapping[str, Any]] | None = None,
     unknowns: list[Mapping[str, Any]] | None = None,
+    authorization: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Convert the existing CORDIS task request shape into ``cordis.task.v1``.
 
@@ -47,6 +48,7 @@ def build_task_contract(
             "stakeholders": task.get("stakeholders", []),
             "motivation": motivation or "Complete the requested task.",
             "scope": dict(scope) if scope is not None else {"in": [], "out": []},
+            "authorization": dict(authorization) if authorization is not None else None,
             "constraints": constraints,
             "acceptance_evidence": acceptance,
             "known_facts": list(known_facts or []),

@@ -70,6 +70,59 @@ class CordisPlannerTests(unittest.TestCase):
         self.assertIn("Return one JSON object only", request["prompt"])
         self.assertEqual(request["plan_contract"]["schema"], "cordis.plan.v1")
 
+    def test_fast_route_direct_for_simple_authorized_work(self) -> None:
+        task = self.task()
+        task["authorization"] = {
+            "status": "granted",
+            "basis": "owner approval",
+            "network_profile": "offline",
+        }
+        difficulty = assess_difficulty(task, declared_complexity=0.1, novelty=0.0)
+        route = CordisPlanner.fast_route(task=task, difficulty=difficulty)
+        self.assertEqual(route["schema"], "cordis.fast-route.v1")
+        self.assertEqual(route["route"], "direct")
+        self.assertTrue(route["execution_allowed"])
+        self.assertFalse(route["planner_required"])
+
+    def test_fast_route_blocks_high_impact_work_without_authorization(self) -> None:
+        task = self.task()
+        task["stakes"] = "high"
+        task["authorization"] = {"status": "pending", "network_profile": "offline"}
+        difficulty = assess_difficulty(task, declared_complexity=0.5, irreversibility=0.9)
+        route = CordisPlanner.fast_route(task=task, difficulty=difficulty)
+        self.assertEqual(route["route"], "authorization_required")
+        self.assertFalse(route["execution_allowed"])
+
+    def test_fast_route_requires_plan_for_complex_work(self) -> None:
+        task = self.task()
+        task["authorization"] = {
+            "status": "granted",
+            "basis": "owner approval",
+            "network_profile": "offline",
+        }
+        difficulty = assess_difficulty(task, declared_complexity=0.9, novelty=0.0)
+        route = CordisPlanner.fast_route(task=task, difficulty=difficulty)
+        self.assertEqual(route["route"], "plan")
+        self.assertTrue(route["planner_required"])
+
+    def test_plan_mode_fast_returns_direct_route_without_model(self) -> None:
+        task = self.task()
+        task["authorization"] = {
+            "status": "granted",
+            "basis": "owner approval",
+            "network_profile": "offline",
+        }
+        difficulty = assess_difficulty(task, declared_complexity=0.1, novelty=0.0)
+        mode = CordisPlanMode(CordisPlanner(lambda _: self.plan()))
+        result = mode.fast(
+            workflow_id="workflow:planner-task",
+            task=task,
+            difficulty=difficulty,
+        )
+        self.assertEqual(result["status"], "fast_route")
+        self.assertEqual(result["next_route"], "direct")
+        self.assertTrue(result["execution_allowed"])
+
     def test_carries_a_goal_mode_boundary_review_into_the_planner_request(self) -> None:
         task = self.task()
         difficulty = assess_difficulty(task, declared_complexity=0.1, novelty=0.0)

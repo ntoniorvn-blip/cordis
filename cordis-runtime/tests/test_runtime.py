@@ -54,6 +54,11 @@ class CordisHostRuntimeTests(unittest.TestCase):
         self.assertEqual(result["control"]["mode"], "takeover")
         self.assertFalse(result["control"]["execution_allowed"])
 
+    def test_high_stakes_without_authorization_escalates(self) -> None:
+        result = self.runtime.begin(self.task(stakes="high"))
+        self.assertEqual(result["control"]["mode"], "high_intervention")
+        self.assertIn("[CORDIS AUTHORIZATION]", result["model_context"])
+
     def test_action_check_detects_possible_drift(self) -> None:
         result = self.runtime.begin(self.task())
         aligned = self.runtime.check_action(

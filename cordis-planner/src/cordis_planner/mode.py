@@ -95,3 +95,57 @@ class CordisPlanMode:
             "planner_error": None,
             "plan": plan,
         }
+
+    def fast(
+        self,
+        *,
+        workflow_id: str,
+        task: Mapping[str, Any],
+        difficulty: Mapping[str, Any],
+        boundary_review: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Resolve one turn with the deterministic fast path, no model call.
+
+        Direct routes allow execution; authorization and approval routes block
+        it; plan routes require a separate CordisPlanner proposal.
+        """
+        route = self.planner.fast_route(task=task, difficulty=difficulty, boundary_review=boundary_review)
+        if route["route"] == "direct":
+            return {
+                "schema": PLAN_MODE_SCHEMA,
+                "status": "fast_route",
+                "next_route": "direct",
+                "execution_allowed": True,
+                "planner_error": None,
+                "plan": None,
+                "route": route,
+            }
+        if route["route"] == "authorization_required":
+            return {
+                "schema": PLAN_MODE_SCHEMA,
+                "status": "blocked",
+                "next_route": "authorization_required",
+                "execution_allowed": False,
+                "planner_error": route["reason"],
+                "plan": None,
+                "route": route,
+            }
+        if route["route"] == "approval":
+            return {
+                "schema": PLAN_MODE_SCHEMA,
+                "status": "approval_required",
+                "next_route": "approval",
+                "execution_allowed": False,
+                "planner_error": route["reason"],
+                "plan": None,
+                "route": route,
+            }
+        return {
+            "schema": PLAN_MODE_SCHEMA,
+            "status": "planner_required",
+            "next_route": "plan",
+            "execution_allowed": False,
+            "planner_error": route["reason"],
+            "plan": None,
+            "route": route,
+        }

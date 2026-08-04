@@ -1,12 +1,13 @@
 """Optional provider-neutral planning plugin for CORDIS."""
 
-from .planner import CordisPlanner, PlannerError
+from .planner import FAST_ROUTE_SCHEMA, CordisPlanner, PlannerError
 from .mode import PLAN_MODE_SCHEMA, CordisPlanMode, PlanModeError
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "PLAN_MODE_SCHEMA",
+    "FAST_ROUTE_SCHEMA",
     "CordisPlanMode",
     "PlanModeError",
     "CordisPlanner",

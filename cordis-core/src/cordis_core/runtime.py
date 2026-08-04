@@ -220,6 +220,34 @@ class CordisRuntime:
                 raise CordisValidationError(f"task.{field} must be a non-empty string")
         if stakes not in VALID_STAKES:
             raise CordisValidationError("task.stakes must be low, medium, high, or critical")
+        raw_authorization = value.get("authorization")
+        authorization = {
+            "status": "pending",
+            "basis": "",
+            "network_profile": "offline",
+            "allowed_actions": [],
+            "denied_actions": [],
+        }
+        if isinstance(raw_authorization, Mapping):
+            status = raw_authorization.get("status", "pending")
+            if status in {"pending", "granted", "denied"}:
+                authorization["status"] = status
+            basis = raw_authorization.get("basis")
+            if isinstance(basis, str) and basis.strip():
+                authorization["basis"] = basis.strip()[:1000]
+            network_profile = raw_authorization.get("network_profile")
+            if isinstance(network_profile, str) and network_profile.strip():
+                authorization["network_profile"] = network_profile.strip()[:200]
+            allowed = raw_authorization.get("allowed_actions")
+            if isinstance(allowed, list):
+                authorization["allowed_actions"] = [
+                    str(item).strip()[:200] for item in allowed if isinstance(item, str) and item.strip()
+                ][:100]
+            denied = raw_authorization.get("denied_actions")
+            if isinstance(denied, list):
+                authorization["denied_actions"] = [
+                    str(item).strip()[:200] for item in denied if isinstance(item, str) and item.strip()
+                ][:100]
         return {
             "id": value.get("id") if isinstance(value.get("id"), str) else None,
             "goal": goal.strip()[:4000],
@@ -227,6 +255,7 @@ class CordisRuntime:
             "project_id": project_id.strip()[:200],
             "strategy_id": strategy_id.strip()[:200],
             "stakes": stakes,
+            "authorization": authorization,
         }
 
     @staticmethod
@@ -252,7 +281,81 @@ class CordisRuntime:
             "failures": 0,
             "partials": 0,
             "calibration_error": 0.0,
+            "source": "default",
+            "promotion_status": "active",
+            "seed": None,
         }
+
+    @staticmethod
+    def _promotion_status(strategy: Mapping[str, Any]) -> str:
+        """Deterministic seed -> active -> quarantined policy.
+
+        A seed becomes active only after repeated, uncontradicted success; a
+        strategy is quarantined after repeated failure.  Single-case success
+        never promotes a seed, which keeps the strategy library resistant to
+        overfitting.
+        """
+        uses = int(strategy.get("uses", 0))
+        successes = int(strategy.get("successes", 0))
+        failures = int(strategy.get("failures", 0))
+        if failures >= 2:
+            return "quarantined"
+        if strategy.get("source") == "seed":
+            if uses >= 3 and successes >= 2 and failures == 0:
+                return "active"
+            return "seed"
+        return "active"
+
+    def seed_strategy(
+        self,
+        *,
+        strategy_id: str,
+        domain: str = "general",
+        project_id: str = "global",
+        prefer: Iterable[str] = (),
+        avoid: Iterable[str] = (),
+        source_ref: str = "",
+        evidence_ids: Iterable[str] = (),
+        applicability: str = "",
+    ) -> Dict[str, Any]:
+        """Register a versioned, evidence-bound strategy seed.
+
+        Seeds are reference strategies with provenance; they never act as
+        proven policy until repeated evidence promotes them.  CORDIS enforces
+        the promotion gate, so a single success cannot inflate a seed.
+        """
+        if not isinstance(strategy_id, str) or not strategy_id.strip():
+            raise CordisValidationError("strategy_id must be a non-empty string")
+        if not isinstance(domain, str) or not domain.strip():
+            raise CordisValidationError("domain must be a non-empty string")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise CordisValidationError("project_id must be a non-empty string")
+        prefer_list = [str(item).strip()[:200] for item in prefer if isinstance(item, str) and item.strip()]
+        avoid_list = [str(item).strip()[:200] for item in avoid if isinstance(item, str) and item.strip()]
+        evidence_list = [str(item).strip()[:500] for item in evidence_ids if isinstance(item, str) and item.strip()]
+        with self._lock:
+            key = f"{project_id}:{domain}:{strategy_id}"
+            strategy = self._state["strategies"].setdefault(
+                key,
+                self._strategy_state(
+                    {"project_id": project_id, "domain": domain, "strategy_id": strategy_id}
+                ),
+            )
+            strategy.update(
+                {
+                    "source": "seed",
+                    "promotion_status": "seed",
+                    "prefer": prefer_list,
+                    "avoid": avoid_list,
+                    "seed": {
+                        "source_ref": str(source_ref or "").strip()[:1000],
+                        "evidence_ids": evidence_list,
+                        "applicability": str(applicability or "").strip()[:1000],
+                    },
+                }
+            )
+            self._save()
+            return copy.deepcopy(strategy)
 
     @staticmethod
     def _domain_key(task: Mapping[str, Any]) -> str:
@@ -357,8 +460,17 @@ class CordisRuntime:
                 or float(domain["review_pressure"]) >= 0.45
                 or repeat_failed
             )
+            authorization = task.get("authorization") or {}
+            authorization_required = authorization.get("status", "pending") != "granted" and (
+                task["stakes"] in {"high", "critical"} or risk >= 0.45
+            )
+            if authorization_required:
+                advisor_required = True
             avoid = ["blind_retry", "claim_without_evidence"]
             prefer = ["read_before_write", "smallest_reversible_change", "prove_with_observable_evidence"]
+            if authorization_required:
+                avoid.append("act_without_authorization")
+                prefer.append("request_authorization_before_act")
             if repeat_failed:
                 avoid.append(f"repeat_failed_strategy:{task['strategy_id']}")
                 prefer.append("compare_alternative_strategy")
@@ -392,12 +504,18 @@ class CordisRuntime:
                 "strategy": {
                     "id": task["strategy_id"],
                     "status": "avoid_until_revalidated" if repeat_failed else "available",
+                    "source": strategy.get("source", "default"),
+                    "promotion_status": strategy.get("promotion_status", "active"),
                     "prefer": prefer,
                     "avoid": avoid,
                     "exploration_required": exploration_required,
                 },
                 "verification": {"acceptance_evidence": acceptance, "unknowns": unknowns},
-                "escalation": {"advisor_required": advisor_required},
+                "escalation": {
+                    "advisor_required": advisor_required,
+                    "authorization_required": authorization_required,
+                    "authorization": authorization,
+                },
             }
             self._state["tasks"][task_id] = {
                 "created_at": _now(),
@@ -532,6 +650,7 @@ class CordisRuntime:
             else:
                 strategy["partials"] += 1
             strategy["calibration_error"] = self._ema(float(strategy["calibration_error"]), difference, rate)
+            strategy["promotion_status"] = self._promotion_status(strategy)
             updates = ["calibration_error", "strategy_outcome"]
             if attribution["axis"] == "strategy":
                 domain["review_pressure"] = self._ema(float(domain["review_pressure"]), difference, rate)
@@ -657,6 +776,8 @@ class CordisRuntime:
                     "failures": state["failures"],
                     "partials": state["partials"],
                     "calibration_error": round(float(state["calibration_error"]), 3),
+                    "source": state.get("source", "default"),
+                    "promotion_status": state.get("promotion_status", "active"),
                 }
                 for key, state in self._state["strategies"].items()
             }

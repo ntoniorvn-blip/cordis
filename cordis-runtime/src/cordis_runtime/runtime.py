@@ -52,6 +52,8 @@ class CordisHostRuntime:
             strategy["status"] == "avoid_until_revalidated" and prediction["risk_score"] >= 0.62
         ):
             return "takeover"
+        if ir["escalation"].get("authorization_required"):
+            return "high_intervention"
         if ir["escalation"]["advisor_required"]:
             return "high_intervention"
         if (
@@ -112,6 +114,13 @@ class CordisHostRuntime:
             f"Current step: {focus['current_step']}",
             f"Risk: {ir['prediction']['risk_score']}",
         ]
+        authorization = ir["escalation"].get("authorization") or {}
+        if ir["escalation"].get("authorization_required"):
+            sections.append(
+                "[CORDIS AUTHORIZATION] status="
+                + str(authorization.get("status", "pending"))
+                + "; do not act until authorization is granted"
+            )
         if focus["constraints"]:
             sections.append("Constraints: " + " | ".join(focus["constraints"]))
         if memory:

@@ -20,6 +20,7 @@ PACKAGES = {
     "cordis-planner": "cordis-planner",
     "cordis-socrates": "cordis-socrates",
     "cordis-bridge": "cordis-bridge",
+    "cordis-capability": "cordis-capability",
     "cordis": "cordis-ai",
 }
 REQUIRED_ROOT_FILES = (

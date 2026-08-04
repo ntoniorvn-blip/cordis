@@ -1,6 +1,6 @@
 """Cordis Core: a persistent, model-agnostic cognitive runtime."""
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 from .runtime import (
     COGNITIVE_IR_SCHEMA,
@@ -9,6 +9,8 @@ from .runtime import (
     CordisValidationError,
 )
 from .contracts import (
+    AUTHORIZATION_SCHEMA,
+    AUTHORIZATION_STATUSES,
     DIFFICULTY_PROFILE_SCHEMA,
     PLAN_SCHEMA,
     STEP_RESULT_SCHEMA,
@@ -23,6 +25,8 @@ from .difficulty import assess_difficulty
 from .intake import build_task_contract
 
 __all__ = [
+    "AUTHORIZATION_SCHEMA",
+    "AUTHORIZATION_STATUSES",
     "COGNITIVE_IR_SCHEMA",
     "STATE_SCHEMA",
     "CordisRuntime",

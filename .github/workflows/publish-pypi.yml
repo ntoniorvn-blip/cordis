@@ -24,6 +24,7 @@ jobs:
           python -m build --outdir dist/cordis-planner ./cordis-planner
           python -m build --outdir dist/cordis-socrates ./cordis-socrates
           python -m build --outdir dist/cordis-bridge ./cordis-bridge
+          python -m build --outdir dist/cordis-capability ./cordis-capability
           python -m build --outdir dist/cordis-ai ./cordis
       - run: python -m twine check dist/*/*
       - run: python scripts/release_check.py --version "${{ github.event.release.tag_name }}" --dist-dir dist --require-sdist
@@ -118,6 +119,26 @@ jobs:
           username: __token__
           password: ${{ secrets.PYPI_API_TOKEN }}
 
+  publish-capability:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-cordis-capability
+      url: https://pypi.org/project/cordis-capability/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/cordis-capability/
+          skip-existing: true
+          username: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
+
   publish-planner:
     needs: publish-runtime
     runs-on: ubuntu-latest
@@ -159,7 +180,7 @@ jobs:
           password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-installer:
-    needs: publish-bridge
+    needs: [publish-bridge, publish-capability]
     runs-on: ubuntu-latest
     environment:
       name: pypi-cordis-ai

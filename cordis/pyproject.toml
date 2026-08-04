@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cordis-ai"
-version = "0.4.0"
+version = "0.5.0"
 description = "One-step installation for the CORDIS cognitive runtime."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,12 +12,13 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Cordis Contributors"}]
 dependencies = [
-  "cordis-core==0.4.0",
-  "cordis-memory==0.4.0",
-  "cordis-runtime==0.4.0",
-  "cordis-planner==0.4.0",
-  "cordis-socrates==0.4.0",
-  "cordis-bridge==0.4.0",
+  "cordis-core==0.5.0",
+  "cordis-memory==0.5.0",
+  "cordis-runtime==0.5.0",
+  "cordis-planner==0.5.0",
+  "cordis-socrates==0.5.0",
+  "cordis-bridge==0.5.0",
+  "cordis-capability==0.5.0",
 ]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
@@ -30,7 +31,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-mcp = ["cordis-bridge[mcp]==0.4.0"]
+mcp = ["cordis-bridge[mcp]==0.5.0"]
 
 [project.urls]
 Homepage = "https://github.com/ntoniorvn-blip/cordis"

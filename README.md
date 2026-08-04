@@ -12,7 +12,7 @@ finished solution; a clear account of what went wrong or what felt missing is
 already useful. Cordis is being developed in the open, and thoughtful
 disagreement is part of how we hope to make it better.
 
-Under the hood, Cordis is composed of six runtime packages and one lightweight
+Under the hood, Cordis is composed of seven runtime packages and one lightweight
 installer:
 
 - `cordis-core`: persistent evidence-to-learning loop;
@@ -24,6 +24,7 @@ installer:
   directly to the host model, require clarification/approval, or require the
   separate planner without executing tools or granting permissions.
 - `cordis-bridge`: JSON CLI and optional MCP transport for real hosts.
+- `cordis-capability`: local tool and capability registry (detect/register/require).
 - `cordis-memory`: SQLite cognitive store for events, project/global knowledge,
   independently verified patterns, and relationship graph edges.
 - `cordis-ai`: installs the complete runtime through one PyPI package.

@@ -15,11 +15,13 @@ TASK_CONTRACT_SCHEMA = "cordis.task.v1"
 DIFFICULTY_PROFILE_SCHEMA = "cordis.difficulty.v1"
 PLAN_SCHEMA = "cordis.plan.v1"
 STEP_RESULT_SCHEMA = "cordis.step-result.v1"
+AUTHORIZATION_SCHEMA = "cordis.authorization.v1"
 
 CONTROL_MODES = frozenset({"fast", "advisory", "high_intervention", "takeover"})
 STAKES = frozenset({"low", "medium", "high", "critical"})
 ACTION_CLASSES = frozenset({"read", "research", "change", "verify"})
 STEP_STATUSES = frozenset({"success", "partial", "failure", "blocked"})
+AUTHORIZATION_STATUSES = frozenset({"pending", "granted", "denied"})
 DIFFICULTY_AXES = (
     "complexity",
     "uncertainty",
@@ -115,6 +117,37 @@ def _scope(value: Any, field: str) -> dict[str, list[str]]:
     }
 
 
+def _authorization(value: Any) -> dict[str, Any]:
+    """Normalize a pre-declared authorization envelope.
+
+    Authorization is declared before work starts: what the task may do,
+    what it may not do, and whether a human granted it.  CORDIS never infers
+    authority from evidence; it only enforces this declaration.
+    """
+    if value is None:
+        value = {}
+    raw = _object(value, "authorization")
+    status = raw.get("status", "pending")
+    if status not in AUTHORIZATION_STATUSES:
+        raise WorkflowValidationError("authorization.status must be pending, granted, or denied")
+    basis = raw.get("basis")
+    if basis is None:
+        basis = ""
+    elif not isinstance(basis, str):
+        raise WorkflowValidationError("authorization.basis must be a string when provided")
+    network_profile = raw.get("network_profile", "offline")
+    if not isinstance(network_profile, str) or not network_profile.strip():
+        raise WorkflowValidationError("authorization.network_profile must be a non-empty string")
+    return {
+        "schema": AUTHORIZATION_SCHEMA,
+        "status": status,
+        "basis": basis.strip()[:1000] if basis else "",
+        "network_profile": network_profile.strip()[:200],
+        "allowed_actions": _text_list(raw.get("allowed_actions", []), "authorization.allowed_actions"),
+        "denied_actions": _text_list(raw.get("denied_actions", []), "authorization.denied_actions"),
+    }
+
+
 def _facts(value: Any) -> list[dict[str, Any]]:
     if value is None:
         return []
@@ -168,6 +201,7 @@ def validate_task_contract(value: Any) -> dict[str, Any]:
         "stakeholders": _optional_text_list(raw.get("stakeholders"), "stakeholders"),
         "motivation": _text(raw.get("motivation", "unspecified"), "motivation"),
         "scope": _scope(raw.get("scope"), "scope"),
+        "authorization": _authorization(raw.get("authorization")),
         "constraints": _text_list(raw.get("constraints"), "constraints"),
         "acceptance_evidence": _criteria(raw.get("acceptance_evidence"), "acceptance_evidence"),
         "known_facts": _facts(raw.get("known_facts")),

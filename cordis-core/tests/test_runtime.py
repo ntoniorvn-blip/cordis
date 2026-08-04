@@ -16,7 +16,7 @@ class CordisCoreTests(unittest.TestCase):
         self.tempdir.cleanup()
 
     def test_package_version_matches_first_release(self) -> None:
-        self.assertEqual(__version__, "0.4.0")
+        self.assertEqual(__version__, "0.5.0")
 
     def task(self, strategy_id: str = "import_runtime_dependencies") -> dict:
         return {
@@ -86,6 +86,86 @@ class CordisCoreTests(unittest.TestCase):
         self.assertEqual(len(patterns), 1)
         self.assertEqual(patterns[0]["evidence_count"], 2)
         self.assertGreaterEqual(patterns[0]["confidence"], 0.7)
+
+    def test_high_stakes_without_authorization_is_gated(self) -> None:
+        payload = self.task("high_stakes_unapproved")
+        payload["task"]["stakes"] = "high"
+        ir = self.runtime.preflight(payload)
+        self.assertTrue(ir["escalation"]["authorization_required"])
+        self.assertEqual(ir["escalation"]["authorization"]["status"], "pending")
+        self.assertIn("act_without_authorization", ir["strategy"]["avoid"])
+        self.assertIn("request_authorization_before_act", ir["strategy"]["prefer"])
+
+    def test_granted_authorization_passes_the_gate(self) -> None:
+        payload = self.task("authorized_high_stakes")
+        payload["task"]["stakes"] = "high"
+        payload["task"]["authorization"] = {
+            "status": "granted",
+            "basis": "owner approval",
+            "network_profile": "authorized_target_only",
+            "allowed_actions": ["read", "change"],
+            "denied_actions": ["delete"],
+        }
+        ir = self.runtime.preflight(payload)
+        self.assertFalse(ir["escalation"]["authorization_required"])
+        self.assertEqual(ir["escalation"]["authorization"]["status"], "granted")
+
+    def test_seed_promotion_requires_repeated_uncontradicted_success(self) -> None:
+        self.runtime.seed_strategy(
+            strategy_id="verify_first",
+            domain="software",
+            project_id="cordis",
+            prefer=["verify_assumptions"],
+            source_ref="manual-seed-001",
+            evidence_ids=["seed-001"],
+        )
+        key = "cordis:software:verify_first"
+        self.assertEqual(self.runtime.status()["strategies"][key]["source"], "seed")
+        self.assertEqual(self.runtime.status()["strategies"][key]["promotion_status"], "seed")
+
+        first = self.runtime.preflight(self.task("verify_first"))
+        self.runtime.feedback(
+            {
+                "task_id": first["task"]["id"],
+                "outcome": "success",
+                "evidence": self.passed_evidence(),
+            }
+        )
+        self.assertEqual(self.runtime.status()["strategies"][key]["promotion_status"], "seed")
+
+        for _ in range(2):
+            ir = self.runtime.preflight(self.task("verify_first"))
+            self.runtime.feedback(
+                {
+                    "task_id": ir["task"]["id"],
+                    "outcome": "success",
+                    "evidence": self.passed_evidence(),
+                }
+            )
+        self.assertEqual(self.runtime.status()["strategies"][key]["promotion_status"], "active")
+
+    def test_strategy_is_quarantined_after_two_failures(self) -> None:
+        self.runtime.seed_strategy(
+            strategy_id="unreliable_seed",
+            domain="software",
+            project_id="cordis",
+        )
+        for _ in range(2):
+            ir = self.runtime.preflight(self.task("unreliable_seed"))
+            self.runtime.feedback(
+                {
+                    "task_id": ir["task"]["id"],
+                    "outcome": "failure",
+                    "attribution": "strategy",
+                    "evidence": self.failed_evidence(),
+                }
+            )
+        self.assertEqual(
+            self.runtime.status()["strategies"]["cordis:software:unreliable_seed"][
+                "promotion_status"
+            ],
+            "quarantined",
+        )
 
     def test_entropy_detects_strategy_concentration(self) -> None:
         for _ in range(2):

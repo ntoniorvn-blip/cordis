@@ -2,6 +2,29 @@
 
 All notable changes to CORDIS are documented here.
 
+## 0.5.0 - 2026-08-04
+
+- Added pre-declared authorization to the TaskContract: status
+  (pending/granted/denied), basis, network profile, and allowed/denied
+  actions. Core Preflight now hard-gates high-impact or high-risk work until
+  authorization is granted; it never infers authority from evidence.
+- Added a deterministic fast-path router in `cordis-planner` that resolves a
+  turn without a model call: direct for simple authorized work, plan for
+  complex/uncertain/novel work, approval for critical/irreversible work, and
+  blocked when authorization is missing.
+- Added an evidence-bound strategy library: `seed_strategy()` registers
+  versioned reference strategies with provenance, and a deterministic
+  promotion gate moves a seed to active only after repeated uncontradicted
+  success (3+ uses, 2+ successes, zero failures) and quarantines any strategy
+  after 2 failures. Single-case success never promotes a seed.
+- Added `cordis-capability`, a local tool and capability registry: register,
+  detect, and require tools with paths, versions, and verification; it never
+  installs tools or touches global configuration. Ships a JSON CLI and
+  standard-library-only Python API.
+- Runtime control mode now escalates to high-intervention when authorization
+  is required, and compact model context carries an explicit authorization
+  gate line.
+
 ## 0.4.0 - 2026-08-01
 
 - Added `cordis-socrates`, an optional Goal Mode boundary-review plugin.
