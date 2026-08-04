@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cordis-planner"
+version = "0.4.0"
+description = "Optional model-agnostic PlanIR proposal plugin for the CORDIS cognitive runtime."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Cordis Contributors"}]
+dependencies = ["cordis-core>=0.4.0,<0.5"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+
+[project.urls]
+Homepage = "https://github.com/ntoniorvn-blip/cordis"
+Issues = "https://github.com/ntoniorvn-blip/cordis/issues"
+Changelog = "https://github.com/ntoniorvn-blip/cordis/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../cordis-core/src"]

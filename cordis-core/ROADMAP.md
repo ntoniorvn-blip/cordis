@@ -69,28 +69,48 @@ Release gate:
 6. Runtime output can be passed directly to a main model as compact context.
 7. CLI can preserve an active task across processes and close the learning loop.
 
-## v0.2 — Extended Runtime
+## v0.3 - Workflow Runtime
 
-The Runtime will make Core practical for real hosts while keeping Core pure.
+The Runtime makes Core practical for real hosts while keeping Core pure.
 
-Planned capabilities:
+Included capabilities:
 
+- versioned task, six-axis difficulty, PlanIR, and step-result contracts;
+- durable task -> plan -> active step -> result -> feedback workflow state;
+- deterministic fast/advisory/high-intervention/takeover policy;
+- explicit scope, dependency, approval, replan, and evidence gates;
+- CLI and MCP workflow lifecycle transports;
+- an optional provider-neutral `cordis-planner` package that can propose JSON
+  PlanIR through an injected model callable.
+
+The Runtime never requires an LLM. It does not parse arbitrary language,
+execute tools, choose a model, or run a planner itself. A planner is a proposal
+plugin; Runtime remains the authority that admits plans and transitions steps.
+
+## v0.4 - Optional Cognitive Plugins
+
+- `cordis-socrates`: an optional Goal Mode boundary reviewer that challenges
+  assumptions and returns a route for clarification, approval, direct work,
+  or the separate Planner;
+- deterministic hard gates so high-impact, materially unknown, or highly
+  complex work cannot silently bypass review or a required plan;
+- Goal Mode context that a host passes into its main model, and a boundary
+  review input that the optional Planner carries into PlanIR.
+
+Not included:
+
+- automatic host invocation of Goal Mode;
 - natural-language Task Interpreter through an optional model plugin;
-- durable Conversation and Workflow State;
-- memory routing by session, project, knowledge, episode, and pattern;
-- `cordis_query` with stable IDs, seen-item tracking, limits, and deduplication;
-- Evidence Adapter for tests and tool results.
+- model/provider routing or model-specific prompt adapters;
+- workflow presets, parallel scheduling, or execution authority.
 
-The Runtime will not require an LLM. It may call optional model plugins when a
-task needs semantic classification, planning, or critique.
+## v0.5 - Host and Model Adapters
 
-## v0.3 — Optional Cognitive Plugins
-
-- `cordis-planner`: converts goals and Cognitive IR into executable plans;
-- `cordis-socrates`: challenges assumptions when risk or uncertainty is high;
-- model adapters: translate one Cognitive IR into model-specific instructions;
 - host adapters: Codex, Hermes, CLI, and other agent environments;
-- optional API transport for cross-process and cross-language use.
+- model adapters: translate one Cognitive IR and boundary review into
+  model-specific instructions;
+- optional API transport for cross-process and cross-language use;
+- reusable workflow presets, after host lifecycle integration is observable.
 
 ## Later — Consolidation and Adaptation
 

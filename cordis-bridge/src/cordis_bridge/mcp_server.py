@@ -150,6 +150,115 @@ def create_server(data_dir: str | Path | None = None) -> Any:
     def cordis_status() -> dict[str, Any]:
         return service.status()
 
+    @server.tool(
+        name="cordis_workflow_begin",
+        description="Create a durable task contract and deterministic workflow control state. This does not call a model or execute tools.",
+    )
+    def cordis_workflow_begin(
+        task_id: str,
+        goal: str,
+        project_id: str = "global",
+        domain: str = "general",
+        stakes: str = "medium",
+        complexity: float = 0.5,
+        irreversibility: float = 0.0,
+        novelty: float = 0.5,
+        constraints: list[str] | None = None,
+        acceptance_evidence: list[str | dict[str, Any]] | None = None,
+        scope_in: list[str] | None = None,
+        scope_out: list[str] | None = None,
+        known_facts: list[dict[str, Any]] | None = None,
+        unknowns: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        return service.workflow_begin(
+            {
+                "task_id": task_id,
+                "task": {
+                    "goal": goal,
+                    "project_id": project_id,
+                    "domain": domain,
+                    "stakes": stakes,
+                },
+                "complexity": complexity,
+                "irreversibility": irreversibility,
+                "novelty": novelty,
+                "constraints": constraints or [],
+                "acceptance_evidence": acceptance_evidence,
+                "scope": {"in": scope_in or [], "out": scope_out or []},
+                "known_facts": known_facts or [],
+                "unknowns": unknowns or [],
+            }
+        )
+
+    @server.tool(
+        name="cordis_workflow_submit_plan",
+        description="Validate and attach a provider-neutral cordis.plan.v1 document proposed by a host or planner.",
+    )
+    def cordis_workflow_submit_plan(workflow_id: str, plan: dict[str, Any]) -> dict[str, Any]:
+        return service.workflow_submit_plan({"workflow_id": workflow_id, "plan": plan})
+
+    @server.tool(
+        name="cordis_workflow_submit_step_result",
+        description="Validate a cordis.step-result.v1 document and advance or gate the active workflow step.",
+    )
+    def cordis_workflow_submit_step_result(
+        workflow_id: str, step_result: dict[str, Any]
+    ) -> dict[str, Any]:
+        return service.workflow_submit_step_result(
+            {"workflow_id": workflow_id, "step_result": step_result}
+        )
+
+    @server.tool(
+        name="cordis_workflow_approve_step",
+        description="Record explicit host approval before the current approval-gated workflow step may accept a result.",
+    )
+    def cordis_workflow_approve_step(
+        workflow_id: str, step_id: str, approved_by: str, reason: str | None = None
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "workflow_id": workflow_id,
+            "step_id": step_id,
+            "approved_by": approved_by,
+        }
+        if reason is not None:
+            payload["reason"] = reason
+        return service.workflow_approve_step(payload)
+
+    @server.tool(
+        name="cordis_workflow_replan",
+        description="Replace a plan only after the active workflow explicitly entered awaiting_replan.",
+    )
+    def cordis_workflow_replan(workflow_id: str, plan: dict[str, Any]) -> dict[str, Any]:
+        return service.workflow_replan({"workflow_id": workflow_id, "plan": plan})
+
+    @server.tool(
+        name="cordis_workflow_finish",
+        description="Close a terminal workflow and feed its accumulated evidence through CORDIS Core learning.",
+    )
+    def cordis_workflow_finish(
+        workflow_id: str,
+        outcome: str | None = None,
+        lesson: str | None = None,
+        attribution: str | None = None,
+    ) -> dict[str, Any]:
+        feedback = {
+            key: value
+            for key, value in {
+                "outcome": outcome,
+                "lesson": lesson,
+                "attribution": attribution,
+            }.items()
+            if value is not None
+        }
+        return service.workflow_finish({"workflow_id": workflow_id, "feedback": feedback})
+
+    @server.tool(
+        name="cordis_workflow_get",
+        description="Return the current durable workflow state and active step without calling a model.",
+    )
+    def cordis_workflow_get(workflow_id: str) -> dict[str, Any]:
+        return service.workflow_get({"workflow_id": workflow_id})
+
     # Keep ownership explicit for embedding hosts and Bridge tests. FastMCP
     # itself does not manage application resources constructed outside a
     # lifespan callback.

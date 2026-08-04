@@ -89,3 +89,85 @@ class CordisCliTests(unittest.TestCase):
         code, result = self.call("finish", {"task_id": "missing", "outcome": "failure", "evidence": []})
         self.assertEqual(code, 2)
         self.assertEqual(result["error"]["type"], "validation_error")
+
+    def test_cli_closes_a_workflow_across_processes(self) -> None:
+        payload = {
+            "task_id": "cli-workflow-test",
+            "task": {
+                "goal": "Verify the workflow CLI lifecycle",
+                "project_id": "cli-test",
+                "domain": "software",
+                "stakes": "low",
+            },
+            "scope": {"in": ["cordis-bridge"], "out": []},
+            "constraints": ["No network"],
+            "acceptance_evidence": [
+                {"id": "workflow", "description": "workflow lifecycle passes", "required": True}
+            ],
+            "known_facts": [{"claim": "the CLI persists local state", "evidence_ids": ["test"]}],
+            "unknowns": [],
+            "complexity": 0.1,
+            "novelty": 0.0,
+        }
+        code, started = self.call("workflow-begin", payload)
+        self.assertEqual(code, 0)
+        workflow = started["result"]
+        plan = {
+            "schema": "cordis.plan.v1",
+            "plan_id": "cli-workflow-plan",
+            "version": 1,
+            "task_id": workflow["task_id"],
+            "workflow_id": workflow["workflow_id"],
+            "goal": workflow["task"]["goal"],
+            "assumptions": [],
+            "alternatives_considered": [],
+            "completion_gate": ["workflow lifecycle passes"],
+            "steps": [
+                {
+                    "id": "S1",
+                    "objective": "Run CLI workflow test",
+                    "depends_on": [],
+                    "allowed_scope": ["cordis-bridge"],
+                    "action_class": "verify",
+                    "method": {"recommended": "unittest", "alternatives": []},
+                    "tool_policy": {"recommended": ["shell"], "allowed": ["shell"], "forbidden": []},
+                    "model_requirements": {"reasoning": 0, "coding": 0, "tool_use": 0, "context_capacity": 0, "review": 0},
+                    "required_evidence": ["S1 passes"],
+                    "approval_required": False,
+                    "retry_limit": 0,
+                    "stop_when": ["test fails"],
+                    "on_success": "finish",
+                    "on_failure": "block",
+                }
+            ],
+        }
+        code, active = self.call(
+            "workflow-submit-plan", {"workflow_id": workflow["workflow_id"], "plan": plan}
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(active["result"]["current_step"]["id"], "S1")
+        result = {
+            "schema": "cordis.step-result.v1",
+            "task_id": workflow["task_id"],
+            "plan_id": plan["plan_id"],
+            "plan_version": 1,
+            "step_id": "S1",
+            "status": "success",
+            "actions": ["Ran CLI test"],
+            "observations": [],
+            "artifacts": [],
+            "evidence": [
+                {"kind": "test", "summary": "S1 passes", "passed": True, "acceptance_id": "workflow"}
+            ],
+            "errors": [],
+            "proposed_next": None,
+        }
+        code, completed = self.call(
+            "workflow-submit-step-result",
+            {"workflow_id": workflow["workflow_id"], "step_result": result},
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(completed["result"]["status"], "finished")
+        code, closed = self.call("workflow-finish", {"workflow_id": workflow["workflow_id"]})
+        self.assertEqual(code, 0)
+        self.assertEqual(closed["result"]["status"], "closed")

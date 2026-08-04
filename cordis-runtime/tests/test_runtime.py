@@ -6,7 +6,7 @@ from pathlib import Path
 
 from cordis_core import CordisRuntime
 from cordis_memory import CognitiveStore
-from cordis_runtime import CordisHostRuntime, RuntimeValidationError
+from cordis_runtime import CordisHostRuntime, CordisManagedSession, ManagedSessionError, RuntimeValidationError
 
 
 class CordisHostRuntimeTests(unittest.TestCase):
@@ -186,6 +186,69 @@ class CordisHostRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(patterns["items"][0]["status"], "active")
         self.assertEqual(patterns["items"][0]["scope"], "project")
+
+    def test_managed_session_owns_start_evidence_and_successful_closure(self) -> None:
+        session = CordisManagedSession(self.runtime)
+        started = session.start(self.task())
+        self.assertEqual(session.status, "active")
+        self.assertEqual(started["managed_session"]["required_acceptance_ids"], ["criterion-1"])
+
+        recorded = session.record(
+            {
+                "type": "test_passed",
+                "subject": "login integration test",
+                "summary": "pytest tests/test_login.py passed",
+                "acceptance_id": "criterion-1",
+                "tool": "pytest",
+            }
+        )
+        self.assertEqual(recorded["evidence"]["kind"], "test")
+        self.assertTrue(recorded["evidence"]["passed"])
+        self.assertEqual(recorded["observation"]["event_type"], "test_passed")
+
+        completed = session.complete(lesson="The login integration test now passes.")
+        self.assertEqual(completed["learning"]["event"]["outcome"], "success")
+        self.assertEqual(completed["managed_session"]["status"], "closed")
+        self.assertEqual(session.status, "closed")
+
+    def test_managed_session_rejects_malformed_and_out_of_order_host_events(self) -> None:
+        session = CordisManagedSession(self.runtime)
+        with self.assertRaises(ManagedSessionError):
+            session.record({"type": "test_passed", "summary": "not started"})
+        with self.assertRaises(ManagedSessionError):
+            session.complete()
+
+        session.start(self.task())
+        with self.assertRaises(ManagedSessionError):
+            session.start(self.task())
+        with self.assertRaises(ManagedSessionError):
+            session.record({"type": "test_passed"})
+        with self.assertRaises(ManagedSessionError):
+            session.record(
+                {"type": "test_passed", "summary": "passed", "acceptance_id": "unknown-criterion"}
+            )
+        with self.assertRaises(ManagedSessionError):
+            session.record({"type": "note", "summary": "context", "acceptance_id": "criterion-1"})
+
+    def test_managed_session_derives_partial_when_required_evidence_is_incomplete(self) -> None:
+        task = self.task()
+        task["acceptance_evidence"] = [
+            {"id": "tests", "description": "login integration test passes"},
+            {"id": "artifact", "description": "release artifact exists"},
+        ]
+        session = CordisManagedSession(self.runtime)
+        session.start(task)
+        session.record(
+            {
+                "type": "test_passed",
+                "summary": "login test passed",
+                "acceptance_id": "tests",
+            }
+        )
+        with self.assertRaises(ManagedSessionError):
+            session.complete(outcome="success")
+        completed = session.complete(lesson="The release artifact has not been created yet.")
+        self.assertEqual(completed["learning"]["event"]["outcome"], "partial")
 
 
 if __name__ == "__main__":

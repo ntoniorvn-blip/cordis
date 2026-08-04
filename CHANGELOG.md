@@ -2,6 +2,41 @@
 
 All notable changes to CORDIS are documented here.
 
+## 0.4.0 - 2026-08-01
+
+- Added `cordis-socrates`, an optional Goal Mode boundary-review plugin.
+  It reviews task scope, capability, permissions, evidence, material
+  unknowns, and whether the separate Planner must be enabled.
+- Added deterministic hard gates around Socrates proposals: material unknowns
+  require clarification; critical/high-impact work requires approval; and
+  high-complexity, uncertainty, or novelty can require Planner mode.
+- Added `CordisGoalMode`, which returns one bounded next route (`direct`,
+  `plan`, `clarify`, `approval`, or `enable_planner`) plus compact context for
+  the host's main model.
+- Let `cordis-planner` accept a validated boundary review and carry it into
+  its provider-neutral PlanIR proposal request.
+- Added `CordisPlanMode`, which turns a missing or invalid planner response
+  into an explicit `direct` fallback or `repair_planner` route according to
+  the Socrates boundary review.
+- Kept workflows, model/provider routing, tool execution, and permission
+  enforcement outside Core. A host adapter remains responsible for invoking
+  Goal Mode and acting on its route.
+
+## 0.3.0 - 2026-07-20
+
+- Added typed, versioned task, difficulty, PlanIR, and step-result contracts.
+- Added deterministic six-axis difficulty routing with explicit critical-impact
+  and irreversibility overrides.
+- Added a durable workflow controller: task contract -> plan -> active step ->
+  result -> replan/block/finish -> evidence-bound Core feedback.
+- Added JSON CLI and optional MCP workflow lifecycle commands, including
+  cross-process recovery of workflow state and host Focus.
+- Added `cordis-planner`, an optional provider-neutral PlanIR proposal adapter.
+  It accepts an injected model callable but has no provider SDK, execution, or
+  approval authority.
+- Kept Runtime as the state-transition authority: planner output must still
+  satisfy scope, dependency, approval, sequential-path, and evidence gates.
+
 ## 0.2.0 - 2026-07-19
 
 - Replaced ambiguous MCP `payload` wrappers with explicit, flat tool fields so

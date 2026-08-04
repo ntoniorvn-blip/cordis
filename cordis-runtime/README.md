@@ -1,4 +1,4 @@
-# Cordis Runtime
+# Cordis Runtime v0.4
 
 Cordis Runtime is the minimal host bridge for Cordis Core. It does not call a
 model and it does not split tasks.
@@ -10,13 +10,15 @@ user language
     -> host/main model interprets intent
     -> structured Task Contract
     -> Cordis Runtime + Core
-    -> compact model context and control signal
+    -> difficulty policy + model context
+    -> optional Planner proposes PlanIR
+    -> Runtime admits plan, advances steps, then closes Core feedback
 ```
 
-For an agent with tool calling, the main model fills the `begin` arguments as
-part of its normal turn. This does not require a second model call. A non-agent
-application that accepts raw natural language must provide an optional Task
-Interpreter. Task decomposition remains the responsibility of a Planner.
+For an agent with tool calling, the host/main model fills the task contract as
+part of its normal turn. The optional `cordis-planner` can use a model callable
+to propose a PlanIR. Neither Runtime nor Planner executes a tool: Runtime owns
+the deterministic workflow state and the host remains the executor.
 
 ## Minimal use
 
@@ -49,7 +51,36 @@ after execution. When constructed with a `CognitiveStore`, Runtime retrieves a
 small project-safe snapshot on `begin`, supports deduplicated `query(...)`, and
 persists the final episode through `finish(...)`.
 
-## v0.1 boundary
+## Managed host lifecycle
+
+Hosts should normally use `CordisManagedSession` instead of asking a model to
+construct separate `begin`, `observe`, and `finish` calls.  The host creates
+the task once, translates its own tool/test telemetry into a small typed event
+set, then closes from accumulated evidence:
+
+```python
+from cordis_runtime import CordisManagedSession
+
+session = CordisManagedSession(runtime)
+turn = session.start(task_payload)
+
+# The host, not the model, emits this after its test runner returns.
+session.record({
+    "type": "test_passed",
+    "summary": "pytest tests/test_login.py passed",
+    "acceptance_id": "criterion-1",
+    "tool": "pytest",
+})
+result = session.complete(lesson="The login integration test now passes.")
+```
+
+`tool_succeeded`, `tool_failed`, `test_passed`, `test_failed`,
+`verification_passed`, `verification_failed`, and `note` are supported.  The
+session rejects malformed, unknown, and out-of-order events; it derives the
+final result from declared acceptance evidence rather than trusting a model to
+claim success.
+
+## Workflow boundary
 
 Runtime provides:
 
@@ -60,9 +91,14 @@ Runtime provides:
 - an experimental lexical drift heuristic, never a safety or attention guarantee;
 - evidence-bound feedback delegation.
 - optional `CognitiveStore` retrieval, event capture, and episode write-back.
+- a durable workflow controller for task contracts, six-axis difficulty,
+  PlanIR admission, active steps, results, explicit replan, and feedback
+  closure.
 
-Runtime does not provide natural-language interpretation, planning, model
-calls, tool execution, durable conversation memory, or an HTTP service.
+Runtime does not provide natural-language interpretation, model selection,
+provider SDKs, tool execution, parallel scheduling, durable conversation
+memory, or an HTTP service. The optional planner can propose plans but cannot
+approve or execute them.
 
 `check_action` is deliberately conservative metadata: it reports lexical
 overlap and obvious destructive terms. Hosts must not treat it as semantic

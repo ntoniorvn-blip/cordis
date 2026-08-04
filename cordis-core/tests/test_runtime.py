@@ -16,7 +16,7 @@ class CordisCoreTests(unittest.TestCase):
         self.tempdir.cleanup()
 
     def test_package_version_matches_first_release(self) -> None:
-        self.assertEqual(__version__, "0.2.0")
+        self.assertEqual(__version__, "0.4.0")
 
     def task(self, strategy_id: str = "import_runtime_dependencies") -> dict:
         return {
