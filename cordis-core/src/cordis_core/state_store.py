@@ -33,6 +33,12 @@ def _item_identity(value: Any) -> tuple[str, Any]:
     """Stable identity for list items: prefer an ``id`` field when present."""
     if isinstance(value, dict) and isinstance(value.get("id"), str):
         return ("id", value["id"])
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return ("value", value)
+    if isinstance(value, dict):
+        return ("dict", json.dumps(value, sort_keys=True, ensure_ascii=False))
+    if isinstance(value, list):
+        return ("list", json.dumps(value, sort_keys=True, ensure_ascii=False))
     return ("ordinal", id(value))
 
 

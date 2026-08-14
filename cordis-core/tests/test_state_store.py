@@ -24,6 +24,17 @@ class MergeDocumentTests(unittest.TestCase):
         self.assertEqual(set(lessons), {"ep-1", "ep-2", "ep-3"})
         self.assertEqual(lessons["ep-2"], "second-updated")
 
+    def test_string_lists_dedupe_by_value_and_never_grow_on_repeated_saves(self) -> None:
+        first = {"tasks": {"a": {"strategy": {"prefer": ["read_before_write", "prove"], "avoid": ["blind_retry"]}}}}
+        second = {"tasks": {"a": {"strategy": {"prefer": ["read_before_write", "prove"], "avoid": ["blind_retry"]}}}}
+        merged = merge_documents(first, second)
+        self.assertEqual(merged["tasks"]["a"]["strategy"]["prefer"], ["read_before_write", "prove"])
+        self.assertEqual(merged["tasks"]["a"]["strategy"]["avoid"], ["blind_retry"])
+        for _ in range(50):
+            merged = merge_documents(merged, second)
+        self.assertEqual(len(merged["tasks"]["a"]["strategy"]["prefer"]), 2)
+        self.assertEqual(len(merged["tasks"]["a"]["strategy"]["avoid"]), 1)
+
 
 class SqliteStateStoreTests(unittest.TestCase):
     def setUp(self) -> None:
