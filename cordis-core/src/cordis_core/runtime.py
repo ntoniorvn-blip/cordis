@@ -18,6 +18,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
+from .state_store import SqliteStateStore
+
 
 COGNITIVE_IR_SCHEMA = "cordis.cognitive.v1"
 STATE_SCHEMA = "cordis.state.v1"
@@ -168,7 +170,7 @@ class CordisRuntime:
     """Task preflight plus evidence-driven cross-task cognitive learning."""
 
     def __init__(self, state_path: os.PathLike[str] | str):
-        self.store = JsonStateStore(Path(state_path))
+        self.store = SqliteStateStore(Path(state_path), key="core")
         self._lock = threading.RLock()
         self._state = self.store.load(self._initial_state())
         self._ensure_state_shape()
@@ -202,6 +204,12 @@ class CordisRuntime:
         """Explicitly materialize an empty durable state store."""
         with self._lock:
             self._save()
+
+    def close(self) -> None:
+        """Release the state-store connection; the runtime must not be reused."""
+        store = getattr(self, "store", None)
+        if store is not None and hasattr(store, "close"):
+            store.close()
 
     @staticmethod
     def _task(payload: Mapping[str, Any]) -> Dict[str, Any]:

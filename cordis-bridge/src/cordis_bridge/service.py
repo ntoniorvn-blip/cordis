@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping
 
-from cordis_core import CordisRuntime
+from cordis_core import CordisRuntime, SqliteStateStore
 from cordis_memory import CognitiveStore
 from cordis_runtime import CordisHostRuntime, CordisWorkflowRuntime
+
+from .host_context import discover, to_model_context_line
 
 
 BRIDGE_SCHEMA = "cordis.bridge.v1"
@@ -43,26 +43,31 @@ def _string_list(value: Any, field: str) -> tuple[str, ...] | None:
 class CordisService:
     """Persist host focus around the existing Core, Memory, and Runtime APIs.
 
-    Core owns learning state in ``state.json`` and Memory owns graph state in
-    ``cognition.db``.  The tiny ``focus.json`` file exists only because CLI
-    and MCP calls can arrive in separate processes while Runtime focus is
-    intentionally task-local and in-memory.
+    Core, Workflow, and Focus share one SQLite state database
+    (``cordis-state.db``) whose WAL journal and merge-on-save transactions
+    keep concurrent CLI/MCP processes safe; Memory owns graph state in
+    ``cognition.db``.
     """
 
     def __init__(self, data_dir: str | Path | None = None):
         self.data_dir = Path(data_dir or ".cordis").resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.focus_path = self.data_dir / "focus.json"
-        self.core = CordisRuntime(self.data_dir / "state.json")
+        self.state_db = self.data_dir / "cordis-state.db"
+        self._migrate_legacy_state_files()
+        self.focus_store = SqliteStateStore(self.state_db, key="focus")
+        self.core = CordisRuntime(self.state_db)
         self.memory = CognitiveStore(self.data_dir / "cognition.db")
         self.runtime = CordisHostRuntime(self.core, self.memory)
-        self.workflow = CordisWorkflowRuntime(self.runtime, self.data_dir / "workflow.json")
+        self.workflow = CordisWorkflowRuntime(self.runtime, self.state_db)
         self._closed = False
         self._restore_focus()
 
     def close(self) -> None:
         if not self._closed:
             self.memory.close()
+            self.focus_store.close()
+            self.core.close()
+            self.workflow.close()
             self._closed = True
 
     def __enter__(self) -> "CordisService":
@@ -71,39 +76,64 @@ class CordisService:
     def __exit__(self, *_: Any) -> None:
         self.close()
 
-    def _restore_focus(self) -> None:
-        if not self.focus_path.exists():
+    def _migrate_legacy_state_files(self) -> None:
+        """One-time import of legacy state.json/focus.json/workflow.json files."""
+        if self.state_db.exists():
             return
-        try:
-            raw = json.loads(self.focus_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            raise BridgeValidationError("focus.json is unreadable; remove it only after resolving active tasks") from error
+        legacy = {
+            "core": self.data_dir / "state.json",
+            "focus": self.data_dir / "focus.json",
+            "workflow": self.data_dir / "workflow.json",
+        }
+        if not any(path.exists() for path in legacy.values()):
+            return
+        for key, path in legacy.items():
+            if not path.exists():
+                continue
+            try:
+                value = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as error:
+                raise BridgeValidationError(f"{path.name} is unreadable: {error}") from error
+            if not isinstance(value, dict):
+                raise BridgeValidationError(f"{path.name} must contain one JSON object")
+            SqliteStateStore(self.state_db, key=key).save(value)
+
+    def _restore_focus(self) -> None:
+        raw = self.focus_store.load({"schema": BRIDGE_SCHEMA, "tasks": {}})
         if not isinstance(raw, dict) or raw.get("schema") != BRIDGE_SCHEMA or not isinstance(raw.get("tasks"), dict):
-            raise BridgeValidationError("focus.json has an unsupported schema")
+            raise BridgeValidationError("focus store has an unsupported schema")
         tasks = raw["tasks"]
         if any(not isinstance(task_id, str) or not isinstance(focus, dict) for task_id, focus in tasks.items()):
-            raise BridgeValidationError("focus.json contains invalid task focus")
+            raise BridgeValidationError("focus store contains invalid task focus")
         self.runtime.restore_focus(tasks)
 
-    def _save_focus(self) -> None:
-        payload = {
-            "schema": BRIDGE_SCHEMA,
-            "tasks": self.runtime.export_focus(),
+    def _save_focus(self, removed: Iterable[str] = ()) -> None:
+        """Persist focus as a union, while honoring tasks closed in this call.
+
+        Plain document merging would resurrect a task that this process just
+        closed, because the other process's snapshot still lists it.  ``removed``
+        carries the explicit deletions from this call so concurrent services
+        never lose each other's active tasks nor keep closed ones.
+        """
+        latest = self.focus_store.load({"schema": BRIDGE_SCHEMA, "tasks": {}})
+        if not isinstance(latest.get("tasks"), dict):
+            latest["tasks"] = {}
+        for task_id in set(removed):
+            latest["tasks"].pop(task_id, None)
+        for task_id, focus in self.runtime.export_focus().items():
+            latest["tasks"][task_id] = focus
+        self.focus_store.save({"schema": BRIDGE_SCHEMA, "tasks": latest["tasks"]}, merge=False)
+
+    def export(self, out_dir: str | Path | None = None) -> Dict[str, Any]:
+        """Write human-readable JSON snapshots of the state database."""
+        target = Path(out_dir or self.data_dir).resolve()
+        target.mkdir(parents=True, exist_ok=True)
+        files = {
+            "state.json": SqliteStateStore(self.state_db, key="core").export_json(target / "state.json"),
+            "focus.json": SqliteStateStore(self.state_db, key="focus").export_json(target / "focus.json"),
+            "workflow.json": SqliteStateStore(self.state_db, key="workflow").export_json(target / "workflow.json"),
         }
-        handle = tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=self.data_dir, prefix="focus-", suffix=".tmp", delete=False
-        )
-        try:
-            json.dump(payload, handle, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-            handle.flush()
-            os.fsync(handle.fileno())
-            handle.close()
-            os.replace(handle.name, self.focus_path)
-        finally:
-            if not handle.closed:
-                handle.close()
-            if os.path.exists(handle.name):
-                os.unlink(handle.name)
+        return {"schema": BRIDGE_SCHEMA, "exported": {key: str(path) for key, path in files.items()}}
 
     def initialize(self) -> None:
         """Materialize the three durable stores without inventing experience."""
@@ -117,6 +147,11 @@ class CordisService:
 
     def begin(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
         result = self.runtime.begin(_object(payload))
+        host_context = discover()
+        result["host_context"] = host_context
+        context_line = to_model_context_line(host_context)
+        if context_line:
+            result["model_context"] = result["model_context"] + "\n" + context_line
         self._save_focus()
         return self._result(result)
 
@@ -153,9 +188,41 @@ class CordisService:
         return self._result(result)
 
     def finish(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
-        result = self.runtime.finish(_object(payload))
-        self._save_focus()
+        request = _object(payload)
+        task_id = _text(request.get("task_id"), "task_id")
+        focus = self.runtime.export_focus().get(task_id) or {}
+        before = set(self.runtime.export_focus())
+        result = self.runtime.finish(request)
+        summary_path = self._append_memory_summary(result, focus)
+        if summary_path is not None:
+            result["memory_summary_path"] = str(summary_path)
+        self._save_focus(before - set(self.runtime.export_focus()))
         return self._result(result)
+
+    def _append_memory_summary(
+        self, result: Mapping[str, Any], focus: Mapping[str, Any]
+    ) -> Path | None:
+        """Append one structured increment to memory_summary.md (pure code)."""
+        learning = result.get("learning") or {}
+        event = learning.get("event") or {}
+        outcome = event.get("outcome")
+        if outcome is None:
+            return None
+        goal = focus.get("goal") or ""
+        task_id = event.get("task_id") or ""
+        lines = [
+            "",
+            f"## {event.get('at', '')} | {outcome} | {task_id}",
+            f"- Goal: {goal}",
+            f"- Outcome: {outcome} | score={event.get('outcome_score', '')} | difference={event.get('difference', '')}",
+            f"- Attribution: {event.get('attribution', '')} ({event.get('attribution_source', '')})",
+            f"- Lesson: {event.get('lesson') or '(none)'}",
+        ]
+        summary_path = self.data_dir / "memory_summary.md"
+        with summary_path.open("a", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+            handle.flush()
+        return summary_path
 
     def workflow_begin(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
         result = self.workflow.begin(_object(payload))
@@ -204,8 +271,9 @@ class CordisService:
         feedback = request.get("feedback")
         if feedback is not None:
             feedback = _object(feedback, "feedback")
+        before = set(self.runtime.export_focus())
         result = self.workflow.finish(_text(request.get("workflow_id"), "workflow_id"), feedback)
-        self._save_focus()
+        self._save_focus(before - set(self.runtime.export_focus()))
         return self._result(result)
 
     def workflow_get(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
@@ -216,8 +284,11 @@ class CordisService:
         return {
             "schema": BRIDGE_SCHEMA,
             "data_dir": str(self.data_dir),
+            "state_db": str(self.state_db),
             "active_task_count": len(self.runtime.export_focus()),
             "core": self.core.status(),
             "memory": self.memory.status(),
             "workflow": self.workflow.status(),
+            "host": discover(),
+            "memory_summary_path": str(self.data_dir / "memory_summary.md"),
         }

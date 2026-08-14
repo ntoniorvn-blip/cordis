@@ -7,7 +7,7 @@ import re
 from typing import Any, Dict, Iterable, Mapping, Optional
 
 from cordis_core import CordisRuntime
-from cordis_memory import CognitiveStore
+from cordis_memory import MemoryBackend
 
 
 RUNTIME_SCHEMA = "cordis.runtime.v1"
@@ -34,11 +34,11 @@ def _string_list(value: Any, field: str) -> list[str]:
 class CordisHostRuntime:
     """Expose Core as compact context and deterministic host control signals."""
 
-    def __init__(self, core: CordisRuntime, memory: Optional[CognitiveStore] = None):
+    def __init__(self, core: CordisRuntime, memory: Optional[MemoryBackend] = None):
         if not isinstance(core, CordisRuntime):
             raise RuntimeValidationError("core must be a CordisRuntime")
-        if memory is not None and not isinstance(memory, CognitiveStore):
-            raise RuntimeValidationError("memory must be a CognitiveStore or None")
+        if memory is not None and not isinstance(memory, MemoryBackend):
+            raise RuntimeValidationError("memory must be a MemoryBackend or None")
         self.core = core
         self.memory = memory
         self._focus: Dict[str, Dict[str, Any]] = {}

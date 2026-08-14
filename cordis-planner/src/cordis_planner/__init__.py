@@ -3,7 +3,7 @@
 from .planner import FAST_ROUTE_SCHEMA, CordisPlanner, PlannerError
 from .mode import PLAN_MODE_SCHEMA, CordisPlanMode, PlanModeError
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
 
 __all__ = [
     "PLAN_MODE_SCHEMA",

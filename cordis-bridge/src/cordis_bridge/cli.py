@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from cordis_core import CordisValidationError
-from cordis_memory import MemoryValidationError
+from cordis_memory import CognitiveStore, MemoryValidationError, ingest as ingest_sources
 from cordis_runtime import RuntimeValidationError
 
 from .service import BridgeValidationError, CordisService
@@ -56,6 +56,17 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("input", nargs="?", default="-", help="JSON file path or - for standard input")
     sub.add_parser("status")
     sub.add_parser("init", help="initialize a local CORDIS state directory")
+    ingest = sub.add_parser("ingest", help="import Codex memory, MNE memory, and bundled seeds")
+    ingest.add_argument(
+        "--source",
+        choices=("codex", "mne", "seeds", "all"),
+        default="all",
+        help="source to import (default: all)",
+    )
+    ingest.add_argument("--codex-memories", help="Codex memories directory override")
+    ingest.add_argument("--mne-db", help="Mnemosyne SQLite path override")
+    export = sub.add_parser("export", help="write human-readable JSON snapshots of the state database")
+    export.add_argument("--out-dir", help="directory for exported JSON snapshots (default: data-dir)")
     setup = sub.add_parser("setup", help="connect CORDIS to a supported host")
     setup.add_argument("host", choices=("codex", "claude-code", "opencode", "hermes", "all"))
     setup.add_argument("--config", help=argparse.SUPPRESS)
@@ -81,6 +92,27 @@ def main(argv: list[str] | None = None) -> int:
                 result["initialized_data_dir"] = result["state_dir"]
                 results.append(result)
             result = {"schema": "cordis.setup.v1", "hosts": results} if args.host == "all" else results[0]
+            _write_json(result)
+            return 0
+        if args.command == "ingest":
+            store = CognitiveStore(Path(args.data_dir) / "cognition.db")
+            try:
+                result = ingest_sources(
+                    store,
+                    codex_memories_dir=Path(args.codex_memories) if args.codex_memories else None,
+                    mne_db=Path(args.mne_db) if args.mne_db else None,
+                    include_seeds=args.source in {"seeds", "all"},
+                    include_codex=args.source in {"codex", "all"},
+                    include_mne=args.source in {"mne", "all"},
+                )
+            finally:
+                store.close()
+            result["data_dir"] = str(Path(args.data_dir).resolve())
+            _write_json(result)
+            return 0
+        if args.command == "export":
+            with CordisService(args.data_dir) as service:
+                result = service.export(args.out_dir)
             _write_json(result)
             return 0
         with CordisService(args.data_dir) as service:

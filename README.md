@@ -1,26 +1,47 @@
-# CORDIS v0.5.0
+# CORDIS v0.6.0
 
 Cordis is an early attempt to give AI agents something they usually lack: a
 memory of what actually happened, a way to learn from evidence, and a chance
 to approach the next task differently. It is small, model-independent, and
 still very much a work in progress.
 
-## What's new in v0.5
+## What's new in v0.6
 
-- **Pre-declared authorization**: every TaskContract can carry an
-  authorization envelope (status, basis, network profile, allowed/denied
-  actions). Core hard-gates high-impact or high-risk work until authorization
-  is granted; it never infers authority from evidence.
-- **Fast-path routing**: `cordis-planner` can resolve a turn without any model
-  call (`direct` / `plan` / `approval` / `authorization_required`), so simple
-  authorized work stays direct and complex work is forced into a plan.
-- **Evidence-bound strategy library**: reference strategies can be registered
-  as seeds with provenance; a deterministic promotion gate moves a seed to
-  active only after repeated uncontradicted success and quarantines any
-  strategy after repeated failure.
-- **Local capability registry**: `cordis-capability` detects, registers, and
-  requires local tools (path, version, verification) without installing
-  anything or touching global configuration.
+- **All runtime state moved to SQLite**: Core, Focus, and Workflow now share
+  one `cordis-state.db` with WAL and merge-on-save transactions, so two
+  concurrent host processes (two Codex sessions, two MCP servers) never
+  overwrite each other's tasks. Legacy `state.json` / `focus.json` /
+  `workflow.json` are migrated automatically on first run and remain available
+  as JSON exports (`cordis export`).
+- **Memory ingestion**: `cordis ingest` imports Codex curated memory
+  (`~/.codex/memories/*.md`), Hermes Mnemosyne memory (direct SQLite read,
+  4,000+ entries and knowledge-graph triples), and bundled cross-provider
+  seeds — idempotently, with provenance and deduplication.
+- **Host-context injection**: `cordis_begin` now returns a safe snapshot of the
+  host (config/sessions/memories paths, current provider/model, CORDIS MCP
+  status) and appends a compact `[CORDIS HOST]` line to the model context, so
+  any model knows where to look — without exposing tokens or secrets.
+- **Automatic memory summaries**: `cordis_finish` appends one structured
+  increment to `memory_summary.md` after every closed task.
+- **Pluggable memory contract**: a minimal `MemoryBackend` interface with the
+  SQLite store as default, so future backends (Mem0, MNE mirrors, ...) can be
+  added without touching Runtime or Core.
+
+Previous releases already shipped pre-declared authorization gates, a
+deterministic fast-path router in `cordis-planner`, an evidence-bound strategy
+seed/promotion library, Socratic boundary review, and a local capability
+registry.
+
+## CORDIS² for DeepSeek Harness
+
+CORDIS is the original cognitive runtime; **CORDIS²** is its official adapter
+for DeepSeek Harness (`dsh-cordis-loop`, a ~200-line TypeScript plugin). The
+adapter only translates harness events into `cordis_begin / observe / finish`
+calls and injects CORDIS context back into the model. All cognitive-loop logic
+(memory, strategy, attribution, closure, summaries) lives in this repository's
+Python runtime; the adapter re-implements nothing. See
+`packages/cognition/dsh-cordis-loop/README.md` in the DeepSeek Harness
+workspace for the running implementation.
 
 If the idea interests you, please try it and tell us where it breaks. Bug
 reports, awkward edge cases, counterexamples, corrections, and entirely
@@ -33,7 +54,8 @@ Under the hood, Cordis is composed of seven runtime packages and one lightweight
 installer:
 
 - `cordis-core`: persistent evidence-to-learning loop, pre-declared
-  authorization gates, and the strategy seed/promotion library;
+  authorization gates, the strategy seed/promotion library, and the SQLite
+  state store with merge-on-save concurrency safety;
 - `cordis-runtime`: structured host bridge, focus state, control mode, compact
   model context, lightweight drift signal, and durable workflow control.
 - `cordis-planner`: optional provider-neutral proposal adapter that turns a
@@ -45,7 +67,8 @@ installer:
 - `cordis-bridge`: JSON CLI and optional MCP transport for real hosts.
 - `cordis-capability`: local tool and capability registry (detect/register/require).
 - `cordis-memory`: SQLite cognitive store for events, project/global knowledge,
-  independently verified patterns, and relationship graph edges.
+  independently verified patterns, and relationship graph edges, plus the
+  `MemoryBackend` contract and idempotent ingest (Codex / Mnemosyne / seeds).
 - `cordis-ai`: installs the complete runtime through one PyPI package.
 
 ```text

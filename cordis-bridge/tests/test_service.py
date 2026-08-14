@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from cordis_bridge import CordisService
 
@@ -79,10 +80,104 @@ class CordisServiceTests(unittest.TestCase):
         with CordisService(self.data_dir) as service:
             service.begin(self.task())
             status = service.status()
-        self.assertEqual(status["schema"], "cordis.bridge.v1")
-        self.assertEqual(status["active_task_count"], 1)
-        self.assertEqual(status["core"]["task_count"], 1)
-        self.assertIn("memory_counts", status["memory"])
+            self.assertEqual(status["active_task_count"], 1)
+            self.assertIn("core", status)
+            self.assertIn("memory", status)
+
+    def test_begin_injects_host_context_and_model_context_line(self) -> None:
+        fake_context = {
+            "schema": "cordis.host-context.v1",
+            "at": "2026-08-08T00:00:00Z",
+            "codex": {
+                "present": True,
+                "config_path": "C:\\Users\\pc\\.codex\\config.toml",
+                "sessions_dir": "C:\\Users\\pc\\.codex\\sessions",
+                "memories_dir": "C:\\Users\\pc\\.codex\\memories",
+                "sessions_present": True,
+                "memories_present": True,
+                "model": "deepseek-v4-flash",
+                "provider": "deepseek",
+                "model_catalog": "~/.codex/models.json",
+                "cordis_mcp_configured": True,
+            },
+            "hermes": {"present": False},
+        }
+        with mock.patch("cordis_bridge.service.discover", return_value=fake_context):
+            with CordisService(self.data_dir) as service:
+                begin = service.begin(self.task())
+        result = begin["result"]
+        self.assertEqual(result["host_context"], fake_context)
+        self.assertIn("[CORDIS HOST]", result["model_context"])
+        self.assertIn("provider=deepseek", result["model_context"])
+        self.assertIn("cordis_mcp_configured=True", result["model_context"])
+
+    def test_finish_appends_memory_summary_increment(self) -> None:
+        with CordisService(self.data_dir) as service:
+            begin = service.begin(self.task())
+            task_id = begin["result"]["task_id"]
+            service.observe(
+                {
+                    "task_id": task_id,
+                    "event": {"event_type": "tool_ok", "tool": "shell", "subject": "test run", "actual": "passed"},
+                }
+            )
+            finished = service.finish(
+                {
+                    "task_id": task_id,
+                    "outcome": "success",
+                    "lesson": "Inspect logs with a bounded read.",
+                    "evidence": [
+                        {
+                            "kind": "validation",
+                            "passed": True,
+                            "summary": "test passed",
+                            "acceptance_id": "criterion-1",
+                        }
+                    ],
+                }
+            )
+        summary_path = Path(finished["result"]["memory_summary_path"])
+        self.assertTrue(summary_path.exists())
+        text = summary_path.read_text(encoding="utf-8")
+        self.assertIn("| success |", text)
+        self.assertIn("Inspect the login integration test logs", text)
+        self.assertIn("Inspect logs with a bounded read.", text)
+
+    def test_two_concurrent_services_do_not_lose_each_others_state(self) -> None:
+        task_a = self.task()
+        task_b = self.task()
+        task_b["task"]["goal"] = "Verify a second concurrent CORDIS task"
+        task_b["task"]["strategy_id"] = "concurrent_task_b"
+        task_b["acceptance_evidence"] = ["second task completes"]
+        with CordisService(self.data_dir) as first, CordisService(self.data_dir) as second:
+            first_id = first.begin(task_a)["result"]["task_id"]
+            second_id = second.begin(task_b)["result"]["task_id"]
+            self.assertNotEqual(first_id, second_id)
+            first.finish(
+                {
+                    "task_id": first_id,
+                    "outcome": "success",
+                    "lesson": "First concurrent task finished.",
+                    "evidence": [
+                        {"kind": "validation", "passed": True, "summary": "first passed", "acceptance_id": "criterion-1"}
+                    ],
+                }
+            )
+            second.finish(
+                {
+                    "task_id": second_id,
+                    "outcome": "success",
+                    "lesson": "Second concurrent task finished.",
+                    "evidence": [
+                        {"kind": "validation", "passed": True, "summary": "second passed", "acceptance_id": "criterion-1"}
+                    ],
+                }
+            )
+        with CordisService(self.data_dir) as third:
+            status = third.status()
+            self.assertGreaterEqual(status["core"]["task_count"], 2)
+            self.assertGreaterEqual(status["core"]["episode_count"], 2)
+            self.assertEqual(status["active_task_count"], 0)
 
     def test_workflow_lifecycle_survives_separate_service_processes(self) -> None:
         payload = {

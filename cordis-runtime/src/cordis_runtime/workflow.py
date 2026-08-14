@@ -14,9 +14,6 @@ ordering, and closure deterministic and inspectable.
 from __future__ import annotations
 
 import copy
-import json
-import os
-import tempfile
 import threading
 import time
 from collections.abc import Mapping
@@ -25,6 +22,7 @@ from typing import Any
 
 from cordis_core import (
     PLAN_SCHEMA,
+    SqliteStateStore,
     STEP_RESULT_SCHEMA,
     TASK_CONTRACT_SCHEMA,
     WorkflowValidationError,
@@ -61,11 +59,11 @@ def _list(value: Any, field: str) -> list[Any]:
     return value
 
 
-class _JsonWorkflowStore:
-    """Small atomic persistence store independent from Core's learning state."""
+class _SqliteWorkflowStore:
+    """Workflow persistence inside the shared CORDIS state database."""
 
     def __init__(self, path: str | Path):
-        self.path = Path(path)
+        self.store = SqliteStateStore(path, key="workflow")
 
     @staticmethod
     def initial() -> dict[str, Any]:
@@ -78,12 +76,7 @@ class _JsonWorkflowStore:
         }
 
     def load(self) -> dict[str, Any]:
-        if not self.path.exists():
-            return self.initial()
-        try:
-            value = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            raise WorkflowRuntimeError(f"cannot load workflow state: {error}") from error
+        value = self.store.load(self.initial())
         if not isinstance(value, dict) or value.get("schema") != WORKFLOW_STATE_SCHEMA:
             raise WorkflowRuntimeError("workflow state has an unsupported schema")
         if not isinstance(value.get("workflows"), dict):
@@ -91,21 +84,10 @@ class _JsonWorkflowStore:
         return value
 
     def save(self, value: Mapping[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = dict(value)
-        payload["updated_at"] = _now()
-        descriptor, temporary = tempfile.mkstemp(
-            prefix=".cordis-workflow-", suffix=".json", dir=str(self.path.parent)
-        )
-        try:
-            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-                json.dump(payload, handle, ensure_ascii=False, sort_keys=True, indent=2)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, self.path)
-        finally:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
+        self.store.save(value)
+
+    def close(self) -> None:
+        self.store.close()
 
 
 class CordisWorkflowRuntime:
@@ -115,13 +97,16 @@ class CordisWorkflowRuntime:
         if not isinstance(host, CordisHostRuntime):
             raise WorkflowRuntimeError("host must be a CordisHostRuntime")
         self.host = host
-        self.store = _JsonWorkflowStore(state_path)
+        self.store = _SqliteWorkflowStore(state_path)
         self._lock = threading.RLock()
         self._state = self.store.load()
 
     def initialize(self) -> None:
         with self._lock:
             self._save()
+
+    def close(self) -> None:
+        self.store.close()
 
     def _save(self) -> None:
         self.store.save(self._state)

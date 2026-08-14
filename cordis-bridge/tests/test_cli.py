@@ -81,9 +81,34 @@ class CordisCliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(result["initialized"])
         self.assertEqual(result["data_dir"], str(self.data_dir.resolve()))
-        self.assertTrue((self.data_dir / "state.json").is_file())
+        self.assertTrue((self.data_dir / "cordis-state.db").is_file())
         self.assertTrue((self.data_dir / "cognition.db").is_file())
-        self.assertTrue((self.data_dir / "focus.json").is_file())
+        self.assertFalse((self.data_dir / "state.json").exists())
+        self.assertFalse((self.data_dir / "focus.json").exists())
+        self.assertFalse((self.data_dir / "workflow.json").exists())
+
+    def test_cli_export_writes_json_snapshots(self) -> None:
+        self.call("init")
+        out_dir = Path(self.tempdir.name) / "export"
+        args = [sys.executable, "-m", "cordis_bridge.cli", "--data-dir", str(self.data_dir), "export", "--out-dir", str(out_dir)]
+        completed = subprocess.run(args, text=True, capture_output=True, env=self.env, check=False)
+        self.assertEqual(completed.returncode, 0)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["schema"], "cordis.bridge.v1")
+        self.assertTrue((out_dir / "state.json").is_file())
+        self.assertTrue((out_dir / "focus.json").is_file())
+        self.assertTrue((out_dir / "workflow.json").is_file())
+
+    def test_cli_ingest_imports_bundled_seeds(self) -> None:
+        args = [sys.executable, "-m", "cordis_bridge.cli", "--data-dir", str(self.data_dir), "ingest", "--source", "seeds"]
+        completed = subprocess.run(
+            args, text=True, capture_output=True, env=self.env, check=False
+        )
+        self.assertEqual(completed.returncode, 0)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["schema"], "cordis.ingest.v1")
+        self.assertGreater(result["sources"]["seeds"]["added"], 0)
+        self.assertEqual(result["sources"]["mne"]["added"], 0)
 
     def test_cli_uses_json_error_contract(self) -> None:
         code, result = self.call("finish", {"task_id": "missing", "outcome": "failure", "evidence": []})

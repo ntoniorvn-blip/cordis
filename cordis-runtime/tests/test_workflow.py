@@ -14,11 +14,14 @@ class CordisWorkflowRuntimeTests(unittest.TestCase):
         self.tempdir = tempfile.TemporaryDirectory()
         root = Path(self.tempdir.name)
         self.memory = CognitiveStore(root / "cognition.db")
-        self.host = CordisHostRuntime(CordisRuntime(root / "state.json"), self.memory)
+        self.core = CordisRuntime(root / "state.json")
+        self.host = CordisHostRuntime(self.core, self.memory)
         self.state_path = root / "workflow.json"
         self.workflow = CordisWorkflowRuntime(self.host, self.state_path)
 
     def tearDown(self) -> None:
+        self.workflow.close()
+        self.core.close()
         self.memory.close()
         self.tempdir.cleanup()
 
@@ -123,15 +126,17 @@ class CordisWorkflowRuntimeTests(unittest.TestCase):
         self.assertEqual(active["current_step"]["id"], "S1")
 
         restored = CordisWorkflowRuntime(self.host, self.state_path)
-        self.assertEqual(restored.get(started["workflow_id"])["current_step"]["id"], "S1")
-
-        finished = restored.submit_step_result(
-            started["workflow_id"], self.result(started, plan, "S1")
-        )
-        self.assertEqual(finished["status"], "finished")
-        closed = restored.finish(started["workflow_id"])
-        self.assertEqual(closed["status"], "closed")
-        self.assertEqual(closed["terminal_feedback"]["learning"]["event"]["outcome"], "success")
+        try:
+            self.assertEqual(restored.get(started["workflow_id"])["current_step"]["id"], "S1")
+            finished = restored.submit_step_result(
+                started["workflow_id"], self.result(started, plan, "S1")
+            )
+            self.assertEqual(finished["status"], "finished")
+            closed = restored.finish(started["workflow_id"])
+            self.assertEqual(closed["status"], "closed")
+            self.assertEqual(closed["terminal_feedback"]["learning"]["event"]["outcome"], "success")
+        finally:
+            restored.close()
 
         next_ir = self.host.core.preflight(
             {

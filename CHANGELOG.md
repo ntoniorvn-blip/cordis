@@ -2,6 +2,28 @@
 
 All notable changes to CORDIS are documented here.
 
+## 0.6.0 - 2026-08-14
+
+- Moved all runtime state (Core, Focus, Workflow) into a single SQLite
+  database (`cordis-state.db`) with WAL + `BEGIN IMMEDIATE` transactions and
+  merge-on-save, so concurrent host processes never lose each other's updates.
+  Legacy JSON state files are migrated automatically and remain available via
+  the new `cordis export` snapshots.
+- Added `cordis ingest`: idempotent import of Codex curated memory files,
+  Hermes Mnemosyne memory (direct SQLite read, including knowledge-graph
+  triples), and bundled cross-provider seed knowledge into `cognition.db`.
+- Added host-context injection: `cordis_begin` returns a safe host snapshot
+  (config/sessions/memories paths, provider/model, CORDIS MCP status) and
+  appends `[CORDIS HOST]` to the model context; `cordis status` reports it.
+- Added automatic `memory_summary.md` increments on every `cordis_finish`.
+- Added the `MemoryBackend` contract (record/remember/query/status/close) with
+  the SQLite `CognitiveStore` as the default implementation; Runtime and Bridge
+  now depend only on the contract.
+- Documented the CORDIS² adapter for DeepSeek Harness (`dsh-cordis-loop`), a
+  thin TypeScript plugin that translates harness events into the CORDIS loop
+  without re-implementing any cognitive logic.
+- 103 tests green across all packages.
+
 ## 0.5.1 - 2026-08-04
 
 - Refreshed the root README for the v0.5 release: pre-declared authorization,

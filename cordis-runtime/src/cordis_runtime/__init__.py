@@ -4,7 +4,7 @@ from .runtime import CordisHostRuntime, RuntimeValidationError
 from .workflow import CordisWorkflowRuntime, WorkflowRuntimeError
 from .managed import CordisManagedSession, ManagedSessionError
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
 
 __all__ = [
     "CordisHostRuntime",

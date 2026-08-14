@@ -1,6 +1,6 @@
 """Cordis Core: a persistent, model-agnostic cognitive runtime."""
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
 
 from .runtime import (
     COGNITIVE_IR_SCHEMA,
@@ -8,6 +8,7 @@ from .runtime import (
     CordisRuntime,
     CordisValidationError,
 )
+from .state_store import SqliteStateStore, StateStoreError, merge_documents
 from .contracts import (
     AUTHORIZATION_SCHEMA,
     AUTHORIZATION_STATUSES,
@@ -31,6 +32,9 @@ __all__ = [
     "STATE_SCHEMA",
     "CordisRuntime",
     "CordisValidationError",
+    "SqliteStateStore",
+    "StateStoreError",
+    "merge_documents",
     "DIFFICULTY_PROFILE_SCHEMA",
     "PLAN_SCHEMA",
     "STEP_RESULT_SCHEMA",

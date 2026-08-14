@@ -12,12 +12,13 @@ from cordis_runtime import CordisHostRuntime, CordisManagedSession, ManagedSessi
 class CordisHostRuntimeTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tempdir = tempfile.TemporaryDirectory()
-        core = CordisRuntime(Path(self.tempdir.name) / "state.json")
+        self.core = CordisRuntime(Path(self.tempdir.name) / "state.json")
         self.memory = CognitiveStore(Path(self.tempdir.name) / "cognition.db")
-        self.runtime = CordisHostRuntime(core, self.memory)
+        self.runtime = CordisHostRuntime(self.core, self.memory)
 
     def tearDown(self) -> None:
         self.memory.close()
+        self.core.close()
         self.tempdir.cleanup()
 
     @staticmethod

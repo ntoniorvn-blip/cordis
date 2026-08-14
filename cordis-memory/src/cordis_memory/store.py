@@ -11,6 +11,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping, Optional
 
+from .backend import MemoryBackend
+
 
 STORE_SCHEMA = "cordis.memory.v1"
 VALID_SCOPES = {"conversation", "workflow", "project", "global"}
@@ -36,7 +38,7 @@ def _require_text(value: Any, field: str, limit: int = 2000) -> str:
     return value.strip()[:limit]
 
 
-class CognitiveStore:
+class CognitiveStore(MemoryBackend):
     """SQLite store for task events, scoped knowledge, patterns, nodes and edges."""
 
     def __init__(self, path: str | Path):
@@ -177,7 +179,7 @@ class CognitiveStore:
         source_id = _require_text(source_id, "source_id", 500) if source_id else None
         edge_id = f"edge-{uuid.uuid4().hex[:12]}"
         with self._lock:
-            self._connection.execute(
+            cursor = self._connection.execute(
                 """
                 INSERT OR IGNORE INTO graph_edges(id, from_id, relation, to_id, confidence, source_id, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -185,7 +187,14 @@ class CognitiveStore:
                 (edge_id, from_id, relation, to_id, confidence, source_id, _now()),
             )
             self._connection.commit()
-        return {"id": edge_id, "from_id": from_id, "relation": relation, "to_id": to_id}
+            inserted = bool(cursor.rowcount)
+        return {
+            "id": edge_id if inserted else None,
+            "from_id": from_id,
+            "relation": relation,
+            "to_id": to_id,
+            "inserted": inserted,
+        }
 
     def record_event(self, event: Mapping[str, Any]) -> Dict[str, Any]:
         """Store any live-coding event under one stable event protocol."""
@@ -349,6 +358,32 @@ class CognitiveStore:
     def get(self, item_id: str) -> Optional[Dict[str, Any]]:
         with self._lock:
             row = self._connection.execute("SELECT * FROM memory_items WHERE id=?", (item_id,)).fetchone()
+        return self._item(row) if row else None
+
+    def find_existing(
+        self,
+        *,
+        kind: str,
+        subject: str,
+        content: str,
+        scope: str,
+        project_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Return an exact-match cognitive item, used by importers for dedup."""
+        project_id = self._project_id(project_id)
+        scope = self._scope(scope, project_id)
+        kind = _require_text(kind, "kind", 50)
+        subject = _require_text(subject, "subject", 500)
+        content = _require_text(content, "content")
+        with self._lock:
+            row = self._connection.execute(
+                """
+                SELECT * FROM memory_items
+                WHERE kind=? AND scope=? AND COALESCE(project_id, '')=COALESCE(?, '')
+                  AND subject=? AND content=?
+                """,
+                (kind, scope, project_id, subject, content),
+            ).fetchone()
         return self._item(row) if row else None
 
     @staticmethod

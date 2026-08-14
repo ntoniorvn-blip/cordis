@@ -13,10 +13,11 @@ class CordisCoreTests(unittest.TestCase):
         self.runtime = CordisRuntime(Path(self.tempdir.name) / "cordis-state.json")
 
     def tearDown(self) -> None:
+        self.runtime.close()
         self.tempdir.cleanup()
 
     def test_package_version_matches_first_release(self) -> None:
-        self.assertEqual(__version__, "0.5.1")
+        self.assertEqual(__version__, "0.6.0")
 
     def task(self, strategy_id: str = "import_runtime_dependencies") -> dict:
         return {
@@ -220,8 +221,11 @@ class CordisCoreTests(unittest.TestCase):
             }
         )
         restored = CordisRuntime(Path(self.tempdir.name) / "cordis-state.json")
-        next_ir = restored.preflight(self.task())
-        self.assertGreater(next_ir["state"]["capability_uncertainty"], 0)
+        try:
+            next_ir = restored.preflight(self.task())
+            self.assertGreater(next_ir["state"]["capability_uncertainty"], 0)
+        finally:
+            restored.close()
 
     def test_runtime_initialization_has_no_filesystem_side_effect(self) -> None:
         state_path = Path(self.tempdir.name) / "deferred-state.json"
